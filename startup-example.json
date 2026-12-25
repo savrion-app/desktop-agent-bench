@@ -1,0 +1,15 @@
+{
+  "condition":"host1-warm",
+  "delay":1000,
+  "deadline":5000,
+  "tolerance":10,
+  "seed":"example",
+  "rounds":2,
+  "independent":false,
+  "runs":[
+    {"app":"a","sent":1000,"observed":1010,"restored":1700,"confirmed":1701},
+    {"app":"b","sent":1000,"failure":"missing"},
+    {"app":"b","sent":1000,"observed":1010,"restored":1700,"confirmed":1701},
+    {"app":"a","sent":995,"observed":1000,"restored":1700,"confirmed":1701}
+  ]
+}

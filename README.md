@@ -1,0 +1,98 @@
+# Desktop Agent Bench
+
+Compare desktop coding agents on the same computer. Generate the same project and chat history, balance the order of runs and keep missed inputs in the results.
+
+**Source preview by the Savrion team.** The only cross-product measurements so far are Windows installer downloads. Startup, memory and CPU comparisons need matched desktop runs. The example timings are invented to show how the tools work.
+
+## Windows x64 downloads
+
+![Windows installer downloads for three pinned releases](poster.svg)
+
+[Mobile graphic](mobile.svg) · [Desktop comparison protocol](COMPARISON.md)
+
+| Released build | Installer | Exact bytes |
+|---|---:|---:|
+| [Savrion 0.2.0](https://github.com/savrion-app/savrion/releases/tag/v0.2.0) | 14.75 MB | 14,746,427 |
+| [Orca 1.4.323](https://github.com/stablyai/orca/releases/tag/v1.4.323) | 274.13 MB | 274,130,608 |
+| [T3 Code 0.1.17](https://github.com/pingdotgg/t3code/releases/tag/v0.1.17) | 438.09 MB | 438,090,624 |
+
+These are the initial downloads for three pinned releases. Shared runtimes and later downloads can change the total. Codex is excluded until we have an equivalent standalone Windows installer. [Check the exact filenames and collection date](downloads.json).
+
+## Try it in a minute
+
+Use a writable temporary directory outside a Git checkout. The fixture tests require a filesystem supporting links. The tests refuse to generate a project inside a repository.
+
+Use Node.js 24 and run these commands from this folder. No npm dependencies. Only the download-size command contacts a service. It reads public metadata from GitHub without authentication and downloads no installers.
+
+```sh
+node preflight.mjs
+node --test
+node summary.mjs example.json
+node save.mjs installers.html snapshot
+node order.mjs 20 trial01 Savrion T3 Orca Codex
+node fixtures.mjs 5
+```
+
+The first command checks the temporary directory, three link types and a child process. It removes its own probe folder. Stop if it fails. For a different existing scratch directory, run `node preflight.mjs --scratch ABSOLUTE_PATH`. This checks the directory only. Set TEMP and TMP on Windows or TMPDIR on Unix for the test process to use it. Windows users without file symlink privileges can diagnose that restriction with `--allow-windows-skip`. Report the skipped check separately.
+
+[Recorded installer metadata](downloads.json) pins three x64 Windows releases for repeatability. Match the exact setup file, excluding standalone runtimes, update deltas and ARM builds. Divide bytes by 1,000,000 for decimal MB. A smaller package may rely on a system webview or fetch components later. Report additional downloads and installed size separately. A store-only app without an equivalent standalone setup file is unmeasured. To refresh, update the version and filename together in downloads.mjs and keep the previous data.
+
+The example times are invented to demonstrate the report. The chart prints SVG from real, pinned metadata. To save it without overwriting an existing file or changing the encoding in Windows PowerShell, run this from the kit folder.
+
+```sh
+node save.mjs installers.svg size-chart
+node save.mjs five.json fixtures 5
+node save.mjs example.svg deltas example.json
+```
+
+The [timing chart](DELTAS.md) uses invented data here. Only run `node downloads.mjs` to recheck the pinned releases online.
+
+Use `node save.mjs NEW_FILE COMMAND ARGUMENTS` to preserve UTF-8 bytes. Supported commands are order, fixtures, snapshot, size-chart, deltas, delays, study, report, summary, share and record (export only). Pass input filenames directly. Each file must be new. A report or summary with a withheld ranking is still saved and returns exit code 2.
+
+## Running a study
+
+[Replay one or five simultaneous replies](PARALLEL.md) to check message order and attribution without using an AI account.
+
+Start with the [worked study](STUDY.md) to check that the original plan, observed setup and timing log agree. For launch measurements use the [startup audit](GRID.md).
+For repeated rounds within independent sessions, [combine the verified session journals](COMBINE.md).
+
+Read [privacy](PRIVACY.md) before collecting anything. Use the [preparation checklist](CHECKLIST.md) and optionally `node environment.mjs --collect` for local machine details. For hands-on work, choose [a fresh setup](ONBOARDING.md) or [a generated project](PROJECT.md). Both can be tested without sending an AI prompt.
+
+1. Decide the question and workload before testing. Record public build versions, OS build, CPU, display scaling, power mode, background load and network conditions. Keep development builds in a different comparison. Use disposable profiles and projects.
+2. Generate an order with a fixed seed. Use complete balanced blocks and equal warmups. For four apps, 20 rounds gives five starts in each position. Keep the specific run order. Separate cold, warm and first-run setup.
+3. See [startup](STARTUP.md) for what counts as accepting a keystroke. Record lost input and timeouts as failures. Use [the timing report](REPORT.md) to validate and summarize paired observations.
+4. Use fixtures.mjs with 5, 100 or 5000 for generated chat histories and repeatable streams. These are inputs for future app adapters. An app that cannot replay the same fixture is ineligible for that workload. Never compare a simulated response in one product with a live model in another.
+5. For each eligible app, let startup settle for 60 seconds. Keep the window visible in the foreground with the same project open. Use the root PID of your own isolated test instance. Do not select an installer, launcher or ordinary user session. Note workers outside the process tree. Repeat in balanced order and retain raw samples. Inspect outputs for identifying data before sharing.
+
+Use the [manual recorder](RECORD.md) to save each observation before moving on. For repeated measurements within multiple independent sessions, use the [session report](SESSIONS.md). Verify your generated project with `node verify-project.mjs ABSOLUTE_PATH_TO_FIXTURE` while the test directory is idle.
+
+### Windows resource sampler
+
+```powershell
+./windows.test.ps1
+./windows.ps1 -RootPid 1234 -Samples 60 -IntervalMs 1000
+```
+
+Replace 1234 with the test PID. Use actual elapsed times. Polling adds overhead and cannot time startup. Report private committed bytes separately from resident RAM. CPU is shown relative to one logical CPU and to the processor count available to the observer. The latter can differ from total host capacity. Reject trials with eligible set to false. A process tree alone cannot distinguish the app from an agent it started. Check child churn, missing helpers, and collection overhead before interpreting a run.
+
+**Calibration required.** In pilot runs a one-second interval was too short on a busy Windows machine. First measure a process you own that does no work. Reject runs if the scan approaches the interval or if the idle control is noisy. Do not subtract the control from the app reading.
+
+### Linux sampler (experimental)
+
+```sh
+node linux.mjs 1234 --samples 61 --interval-ms 1000 --ticks-per-second "$(getconf CLK_TCK)" --public
+```
+
+Replace 1234 with the test PID. Omit --public only for private troubleshooting. Raw output contains process identifiers. Use host CLK_TCK and real elapsed time for CPU tick deltas, matching both PID and start ticks. Do not use partial samples or compare Linux proportional resident memory to Windows private bytes. Validate on a real Linux machine before relying on this observer.
+
+To inspect an observer file offline, run `node linux-audit.mjs < observer.json` in a POSIX shell. Exit 1 flags concerns and exit 2 means invalid input. Even a clean result can miss brief child processes.
+
+### macOS (experimental)
+
+The [macOS importer](MACOS.md) checks manually supplied observations. It has only been tested on synthetic data.
+
+### Scope
+
+No overall score. Publish reviewed, sanitized observations, exclusions and the measurement scripts together. Report a missed interaction separately from latency. A confidence interval cannot correct differences in workloads. No native performance ranking is included. This project was started by the Savrion team. Reproduction by other projects is welcome.
+
+Licensed under [Apache-2.0](LICENSE).

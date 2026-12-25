@@ -1,0 +1,27 @@
+{
+  "checkedAt": "2026-12-25T21:38:39.232Z",
+  "metric": "Windows x64 installer bytes",
+  "rows": [
+    {
+      "repo": "savrion-app/savrion",
+      "tag": "v0.2.0",
+      "asset": "Savrion-0.2.0-setup.exe",
+      "bytes": 14746427,
+      "release": "https://github.com/savrion-app/savrion/releases/tag/v0.2.0"
+    },
+    {
+      "repo": "pingdotgg/t3code",
+      "tag": "v0.1.17",
+      "asset": "T3-Code-0.1.17-x64.exe",
+      "bytes": 438090624,
+      "release": "https://github.com/pingdotgg/t3code/releases/tag/v0.1.17"
+    },
+    {
+      "repo": "stablyai/orca",
+      "tag": "v1.4.323",
+      "asset": "orca-windows-setup.exe",
+      "bytes": 274130608,
+      "release": "https://github.com/stablyai/orca/releases/tag/v1.4.323"
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350" lang="en" role="img" aria-labelledby="heading" aria-describedby="description" font-family="Segoe UI, sans-serif" fill="#16171A" style="font-variant-numeric:tabular-nums">
+<title id="heading">Windows x64 installer downloads</title>
+<desc id="description">GitHub release assets on 25 Dec 2026 UTC. Savrion v0.2.0, 14,746,427 bytes. Orca v1.4.323, 274,130,608 bytes. T3 Code v0.1.17, 438,090,624 bytes. Initial download only.</desc>
+<rect width="1080" height="1350" fill="#FCFBFF"/>
+<text x="66" y="86" font-size="35" font-weight="700" fill="#6A4FE8" letter-spacing="4" text-anchor="start">SAVRION</text>
+<text x="1014" y="86" font-size="34" font-weight="500" fill="#525362" letter-spacing="0" text-anchor="end">25 Dec 2026 UTC</text>
+<path d="M66 126H1014" stroke="#D8D6E4" stroke-width="2"/>
+<text x="60" y="240" font-size="110" font-weight="700" fill="#16171A" letter-spacing="-6" text-anchor="start">Windows x64</text>
+<text x="60" y="357" font-size="110" font-weight="700" fill="#6A4FE8" letter-spacing="-6" text-anchor="start">installer sizes</text>
+<g transform="translate(901 255)"><path fill="#C5B9FF" d="M-104 52 0 6 104 52 0 98Z"/><path fill="#E5DFFF" d="M-104 28 0-18 104 28 0 74Z"/><path fill="#6A4FE8" d="M-104 4 0-42 104 4 0 50Z"/><path d="M0-94V6M-32-26 0 6 32-26" stroke="#FCFBFF" stroke-width="29" fill="none"/><path d="M0-94V6M-32-26 0 6 32-26" stroke="#16171A" stroke-width="17" fill="none"/></g>
+<text x="66" y="435" font-size="44" font-weight="400" fill="#525362" letter-spacing="-1" text-anchor="start">Initial download per setup file</text>
+<text x="66" y="552" font-size="62" font-weight="700" fill="#16171A" letter-spacing="-2" text-anchor="start">Savrion</text>
+<text x="1014" y="552" font-size="60" font-weight="700" fill="#16171A" letter-spacing="-2" text-anchor="end">14.75 MB</text>
+<text x="66" y="609" font-size="38" font-weight="500" fill="#525362" letter-spacing="0" text-anchor="start">v0.2.0</text>
+<text x="1014" y="609" font-size="38" font-weight="500" fill="#525362" letter-spacing="0" text-anchor="end">14,746,427 bytes</text>
+<rect x="66" y="632" width="948" height="38" fill="#E8E5F4"/>
+<rect class="bar" x="66" y="632" width="27.959225592" height="38" fill="#6A4FE8"/>
+<text x="66" y="755" font-size="62" font-weight="700" fill="#16171A" letter-spacing="-2" text-anchor="start">Orca</text>
+<text x="1014" y="755" font-size="60" font-weight="700" fill="#16171A" letter-spacing="-2" text-anchor="end">274.13 MB</text>
+<text x="66" y="812" font-size="38" font-weight="500" fill="#525362" letter-spacing="0" text-anchor="start">v1.4.323</text>
+<text x="1014" y="812" font-size="38" font-weight="500" fill="#525362" letter-spacing="0" text-anchor="end">274,130,608 bytes</text>
+<rect x="66" y="835" width="948" height="38" fill="#E8E5F4"/>
+<rect class="bar" x="66" y="835" width="519.751632768" height="38" fill="#6A4FE8"/>
+<text x="66" y="958" font-size="62" font-weight="700" fill="#16171A" letter-spacing="-2" text-anchor="start">T3 Code</text>
+<text x="1014" y="958" font-size="60" font-weight="700" fill="#16171A" letter-spacing="-2" text-anchor="end">438.09 MB</text>
+<text x="66" y="1015" font-size="38" font-weight="500" fill="#525362" letter-spacing="0" text-anchor="start">v0.1.17</text>
+<text x="1014" y="1015" font-size="38" font-weight="500" fill="#525362" letter-spacing="0" text-anchor="end">438,090,624 bytes</text>
+<rect x="66" y="1038" width="948" height="38" fill="#E8E5F4"/>
+<rect class="bar" x="66" y="1038" width="830.619823104" height="38" fill="#6A4FE8"/>
+<path d="M66 1094v13" stroke="#868398" stroke-width="3"/>
+<text x="66" y="1152" font-size="34" font-weight="500" fill="#525362" letter-spacing="0" text-anchor="start">0</text>
+<path d="M255.6 1094v13" stroke="#868398" stroke-width="3"/>
+<text x="255.6" y="1152" font-size="34" font-weight="500" fill="#525362" letter-spacing="0" text-anchor="middle">100</text>
+<path d="M445.2 1094v13" stroke="#868398" stroke-width="3"/>
+<text x="445.2" y="1152" font-size="34" font-weight="500" fill="#525362" letter-spacing="0" text-anchor="middle">200</text>
+<path d="M634.8 1094v13" stroke="#868398" stroke-width="3"/>
+<text x="634.8" y="1152" font-size="34" font-weight="500" fill="#525362" letter-spacing="0" text-anchor="middle">300</text>
+<path d="M824.4 1094v13" stroke="#868398" stroke-width="3"/>
+<text x="824.4" y="1152" font-size="34" font-weight="500" fill="#525362" letter-spacing="0" text-anchor="middle">400</text>
+<path d="M1014 1094v13" stroke="#868398" stroke-width="3"/>
+<text x="1014" y="1152" font-size="34" font-weight="500" fill="#525362" letter-spacing="0" text-anchor="end">500 MB</text>
+<path d="M66 1198H1014" stroke="#D8D6E4" stroke-width="2"/>
+<text x="66" y="1260" font-size="37" font-weight="600" fill="#16171A" letter-spacing="0" text-anchor="start">Source · GitHub release assets</text>
+<text x="66" y="1310" font-size="35" font-weight="400" fill="#525362" letter-spacing="0" text-anchor="start">1 MB = 1,000,000 bytes</text>
+</svg>

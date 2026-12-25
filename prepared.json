@@ -1,0 +1,19 @@
+{
+  "workload": "time to first visible row",
+  "target": {
+    "build":"public", "platform":"Windows-x64-example", "condition":"host1-warm-5",
+    "data":"synthetic-five", "provider":"off", "providerId":"none"
+  },
+  "apps": [
+    {
+      "app":"A", "version":"1.0", "build":"public", "platform":"Windows-x64-example",
+      "condition":"host1-warm-5", "data":"synthetic-five", "provider":"off",
+      "providerId":"none", "verified":true, "failures":[]
+    },
+    {
+      "app":"B", "version":"2.0", "build":"public", "platform":"Windows-x64-example",
+      "condition":"host1-warm-5", "data":"synthetic-five", "provider":"off",
+      "providerId":"none", "verified":true, "failures":[]
+    }
+  ]
+}

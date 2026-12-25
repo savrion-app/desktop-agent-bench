@@ -1,0 +1,14 @@
+{
+  "workload": "time to first visible row",
+  "condition": "host1-warm-5",
+  "comparable": true,
+  "seed": "example",
+  "apps": ["A", "B"],
+  "rounds": 2,
+  "runs": [
+    {"round": 1, "app": "A", "condition": "host1-warm-5", "ms": 24},
+    {"round": 1, "app": "B", "condition": "host1-warm-5", "ms": 21},
+    {"round": 2, "app": "B", "condition": "host1-warm-5", "ms": 23},
+    {"round": 2, "app": "A", "condition": "host1-warm-5", "ms": 26}
+  ]
+}
