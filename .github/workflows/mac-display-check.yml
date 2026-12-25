@@ -39,4 +39,4 @@ jobs:
           test -x bench/native/bin/ademark-native
           test -s bench/native/bin/sources.sha256
           codesign --verify --strict bench/native/bin/ademark-native
-          lipo -verify_arch arm64 bench/native/bin/ademark-native
+          lipo bench/native/bin/ademark-native -verify_arch arm64
