@@ -2,6 +2,10 @@ name: Windows eligibility pilot
 on:
   workflow_dispatch:
     inputs:
+      folder:
+        description: Measure the install folder and stop before launching the app
+        type: boolean
+        default: false
       discovery:
         description: Inspect accessible controls instead of measuring resources
         type: boolean
@@ -25,9 +29,10 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Verify the fixed installer and observe a fresh launch
+      - name: Verify the pinned installer and run the selected observation
         shell: pwsh
         env:
           DISCOVERY_ONLY: ${{ inputs.discovery }}
           DIAGNOSTIC_ONLY: ${{ inputs.diagnostic }}
-        run: ./pilot.ps1 -Product ${{ matrix.product }} -Discovery:($env:DISCOVERY_ONLY -eq 'true') -Diagnostic:($env:DIAGNOSTIC_ONLY -eq 'true')
+          INSTALL_ONLY: ${{ inputs.folder }}
+        run: ./pilot.ps1 -Product ${{ matrix.product }} -Discovery:($env:DISCOVERY_ONLY -eq 'true') -Diagnostic:($env:DIAGNOSTIC_ONLY -eq 'true') -InstallOnly:($env:INSTALL_ONLY -eq 'true')

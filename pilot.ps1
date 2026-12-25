@@ -1,5 +1,5 @@
-param([Parameter(Mandatory)][ValidateSet('savrion','t3','orca')][string]$Product,[switch]$Discovery,[switch]$Diagnostic)
-if($Discovery -and $Diagnostic){throw 'Select one mode only.'}
+param([Parameter(Mandatory)][ValidateSet('savrion','t3','orca')][string]$Product,[switch]$Discovery,[switch]$Diagnostic,[switch]$InstallOnly)
+if(([int][bool]$Discovery + [int][bool]$Diagnostic + [int][bool]$InstallOnly) -gt 1){throw 'Select one mode only.'}
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 if(!$IsWindows -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
@@ -71,6 +71,21 @@ try {
     } elseif($version -notmatch ('^'+[regex]::Escape($row.tag.TrimStart('v'))+'($|[.+-])')){$state='version mismatch';throw 'version'}
     $state='unexpected auto-start'
     if(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq $exe}){throw 'already running'}
+    if ($InstallOnly) {
+        $state='install directory inventory'
+        . ./install-tree.ps1
+        $before=Read-InstallTree $dest
+        Start-Sleep -Seconds 2
+        $inventory=Compare-InstallScans $before (Read-InstallTree $dest)
+        if(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq $exe}){throw 'already running'}
+        $inventory.schema='install-folder-v1'
+        $inventory.product=$Product
+        $inventory.version=$row.tag
+        $inventory.installerBytes=$row.bytes
+        $inventory.sha256=$spec.sha
+        Write-Output ('FOLDER '+($inventory | ConvertTo-Json -Compress))
+        return
+    }
     $state='launch'
     $app=[SavrionTrial.Launch]::new($exe,($Discovery -and $Product -eq 'savrion'),($Discovery -and $Product -ne 'savrion'))
     $first=$null

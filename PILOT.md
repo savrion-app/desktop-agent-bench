@@ -1,5 +1,11 @@
 # Windows eligibility pilot
 
+## Install folder only
+
+Select only `folder` in the manual workflow to stop before the pilot launches the app. Each disposable runner checks the installer digest and version and scans the destination twice, two seconds apart. A FOLDER record requires matching file paths, lengths and modification times. Missing payloads, reparse points, observed auto-starts or changed files withhold the result. File names stay on the runner.
+
+Logical bytes count the default data stream once per file path, including hidden files and multiple names for a hard link. This excludes shared system runtimes such as WebView2, files outside the destination, other streams, directory overhead, filesystem allocation and later downloads. It cannot establish total disk usage or how much the app needs when running.
+
 Before interpreting results, [check for missing jobs](JOB-INVENTORY.md), [match records to the original runs](PROVENANCE.md) and [check CPU counter precision](CPU-RESOLUTION.md).
 
 ## What the pilot establishes
