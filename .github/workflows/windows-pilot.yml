@@ -6,6 +6,10 @@ on:
         description: Inspect accessible controls instead of measuring resources
         type: boolean
         default: false
+      diagnostic:
+        description: Examine CPU groups in a separate diagnostic session
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -25,4 +29,5 @@ jobs:
         shell: pwsh
         env:
           DISCOVERY_ONLY: ${{ inputs.discovery }}
-        run: ./pilot.ps1 -Product ${{ matrix.product }} -Discovery:($env:DISCOVERY_ONLY -eq 'true')
+          DIAGNOSTIC_ONLY: ${{ inputs.diagnostic }}
+        run: ./pilot.ps1 -Product ${{ matrix.product }} -Discovery:($env:DISCOVERY_ONLY -eq 'true') -Diagnostic:($env:DIAGNOSTIC_ONLY -eq 'true')

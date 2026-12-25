@@ -65,7 +65,7 @@ namespace SavrionTrial {
 if (!('SavrionTrial.FakeSource' -as [type])) { Add-Type -TypeDefinition ($src + [Environment]::NewLine + $fixture) }
 $ok = [SavrionTrial.FakeSource]::Trial('')
 $job = [SavrionTrial.ChangingSource]::Trial('')
-if (!$job.Eligible -or $job.CpuPercentOneCore -ne 20 -or $job.Samples[0].PrivateCommittedBytes -ne 500 -or
+if (!$job.Eligible -or $job.Processes -ne 2 -or $job.CpuPercentOneCore -ne 20 -or $job.Samples[0].PrivateCommittedBytes -ne 500 -or
     $job.MaxPrivateCommittedBytes -ne 1000 -or $job.Samples[1].NewProcesses -ne 1) {throw 'Job accounting failed'}
 foreach ($fault in 'race','rollback','cpu','missing-start'){
     $bad=[SavrionTrial.ChangingSource]::Trial($fault)

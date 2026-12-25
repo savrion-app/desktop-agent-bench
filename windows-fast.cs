@@ -24,7 +24,7 @@ namespace SavrionTrial {
         Roster Members();
         Member Read(uint id);
     }
-    public sealed class JobSource : ISource {
+    public sealed partial class JobSource : ISource {
         [DllImport("kernel32.dll")] static extern bool QueryInformationJobObject(IntPtr job, int kind, [Out] byte[] data, uint length, out uint used);
         [DllImport("kernel32.dll")] static extern SafeProcessHandle OpenProcess(uint rights, bool inherit, uint id);
         [DllImport("kernel32.dll")] static extern uint GetProcessId(IntPtr handle);
@@ -167,7 +167,7 @@ namespace SavrionTrial {
                     var roster = source.Members();
                     first = first ?? roster;
                     Validate(roster, job ? roster : first, source.Root);
-                    report.Processes = first.Ids.Length;
+                    if(i==0) report.Processes = first.Ids.Length;
                     long ticks = 0, bytes = 0;
                     uint added=0;
                     if(job) {

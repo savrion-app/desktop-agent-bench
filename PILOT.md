@@ -10,6 +10,12 @@ The analyzer checks OS version and processor count. Confirm the same measurement
 
 ## Collection
 
+The [follow-up discovery](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51860976655) identified a Savrion edit named New chat, T3 Code's Skip for now button and Orca's Set up later button. No button was pressed. The screens differ.
+
+Select diagnostic alone to collect CPU group totals in a separate trial. CPUDIAG records use 100 ns ticks. The root is the original process. Group hints use the same executable path, WebView2, savrion-engine, console host or other. Only processes observed at both ends contribute group deltas. Residual is the job total minus these deltas and can be negative due to counter timing. It does not identify a particular process. The low and high bounds reflect changes during the first and final scans, assuming coherent counters. The uncertainty flag covers changing membership, observed boundary motion, negative intervals and unmatched totals. Timing precision and observer overhead still limit interpretation even when this flag is false. Use these records only to investigate activity within an app.
+
+Early job-v1 records stored the previous scan count in Processes instead of the baseline. Verify against independent evidence before using old records for population analysis. CPU and memory do not use that field.
+
 The [first accessibility probe](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51859871972) found no visible document or editable field for any app. The revised discovery mode requests renderer accessibility at launch through WebView2 or Electron and samples the raw tree twice, three seconds apart. Do not use any launch times from discovery as performance results. The default sampling mode passes neither option.
 
 The report includes CPU time in intervals with process starts, the number of such intervals, the largest interval CPU time and the number with no recorded ticks. These are aggregate observations. They cannot attribute CPU use to a particular process. Zero ticks may reflect limited counter precision.

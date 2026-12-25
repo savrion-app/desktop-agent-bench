@@ -1,4 +1,5 @@
-param([Parameter(Mandatory)][ValidateSet('savrion','t3','orca')][string]$Product,[switch]$Discovery)
+param([Parameter(Mandatory)][ValidateSet('savrion','t3','orca')][string]$Product,[switch]$Discovery,[switch]$Diagnostic)
+if($Discovery -and $Diagnostic){throw 'Select one mode only.'}
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 if(!$IsWindows -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
@@ -18,7 +19,10 @@ try {
     $installer=Join-Path $base 'setup.exe'
     $dest=Join-Path $base 'app'
     $state='compile'
-    Add-Type -TypeDefinition ((Get-Content ./windows-fast.cs -Raw)+"`n"+(Get-Content ./job-launch.cs -Raw))
+    $sources=@('windows-fast.cs','job-launch.cs')
+    if($Diagnostic){$sources+=@('diagnostic-cpu.cs','diagnostic-bridge.cs')}
+    Add-Type -TypeDefinition (($sources | ForEach-Object {Get-Content -LiteralPath $_ -Raw}) -join [Environment]::NewLine)
+    if($Diagnostic){. ./diagnostic-functions.ps1}
     $state='download'
     $url='https://github.com/'+$row.repo+'/releases/download/'+$row.tag+'/'+$row.asset
     Invoke-WebRequest -Uri $url -OutFile $installer -TimeoutSec 180
@@ -109,6 +113,15 @@ try {
     $app.Root.Refresh()
     if($app.Root.HasExited -or !$app.Root.MainWindowHandle){throw 'closed'}
     $state='sample'
+    if($Diagnostic){
+        $state='CPU diagnostic'
+        $json=Invoke-CpuDiagnostic -Launch $app -VerifiedRootPath $exe
+        $app.Root.Refresh()
+        if($app.Root.HasExited -or !$app.Root.MainWindowHandle){throw 'closed'}
+        Write-Output "CPUDIAG $json"
+        if(!($json | ConvertFrom-Json).complete){throw 'incomplete'}
+        return
+    }
     $trial=[SavrionTrial.Observer]::ObserveJob($app.Source,60,1000)
     $app.Root.Refresh()
     if($app.Root.HasExited -or !$app.Root.MainWindowHandle){throw 'closed'}
