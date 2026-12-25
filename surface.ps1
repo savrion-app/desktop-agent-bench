@@ -2,7 +2,7 @@ param([long]$Window,[int]$Owner)
 $ErrorActionPreference='Stop'
 function Get-SurfaceSummary([object[]]$Items){
     $seen=$edits=$matchesFound=$documents=0
-    $signin=$project=$setup=$false
+    $signin=$project=$setup=$skip=$later=$withoutAgent=$withoutProject=$newChat=$false
     foreach($item in $Items){
         if($item.Hidden){continue}
         $seen++
@@ -12,7 +12,14 @@ function Get-SurfaceSummary([object[]]$Items){
         $label=$item.Label.Trim()
         if($item.Kind -eq 'Edit' -and $item.Focusable){
             $edits++
-            if($label -match '^(message|prompt|chat input|ask anything|send a message|what do you want to work on)\b'){$matchesFound++}
+            if($label -eq 'New chat'){$newChat=$true}
+            if($label -eq 'New chat' -or $label -match '^(message|prompt|chat input|ask anything|send a message|what do you want to work on)\b'){$matchesFound++}
+        }
+        if($item.Kind -eq 'Button'){
+            if($label -eq 'Skip for now'){$skip=$true}
+            if($label -eq 'Set up later'){$later=$true}
+            if($label -eq 'Start without an agent'){$withoutAgent=$true}
+            if($label -eq 'Start without a project'){$withoutProject=$true}
         }
         if($item.Kind -in 'Button','Text','Hyperlink','Group'){
             if($label -match '^(sign in|log in|continue with (google|github)|create an account)\b'){$signin=$true}
@@ -21,7 +28,7 @@ function Get-SurfaceSummary([object[]]$Items){
         }
     }
     $state=if(!$seen){'unknown'}elseif($signin){'signin'}elseif($setup){'setup'}elseif($matchesFound -gt 1){'ambiguous'}elseif($matchesFound){'candidate'}elseif($project){'project'}else{'other'}
-    [ordered]@{state=$state;verified=$false;visible=$seen;editors=$edits;documents=$documents;candidates=$matchesFound;signinHint=$signin;setupHint=$setup;projectHint=$project}
+    [ordered]@{state=$state;verified=$false;visible=$seen;editors=$edits;documents=$documents;candidates=$matchesFound;signinHint=$signin;setupHint=$setup;projectHint=$project;skipHint=$skip;laterHint=$later;withoutAgentHint=$withoutAgent;withoutProjectHint=$withoutProject;newChatHint=$newChat}
 }
 if($MyInvocation.InvocationName -eq '.'){return}
 try {

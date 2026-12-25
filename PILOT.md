@@ -1,5 +1,15 @@
 # Windows eligibility pilot
 
+## What the pilot establishes
+
+The [renderer probe](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51860171348) found different first-run states. Savrion exposed one editable control, Orca showed setup and project hints, and T3 Code showed sign-in and setup hints with no editable control. These were separate discovery runs. The observations do not verify the exact screen of a resource trial. Keep comparisons of idle CPU and memory on hold.
+
+To check repeatability, save a JSON array with one object per job. Each object has a `run` field (the GitHub run ID as a string) and an `input` field (the full JSON object following JOBPILOT). Run `node repeat.mjs series.json` offline. Include each app exactly once in each of at least three batches. Keep failures. Missing jobs or malformed data invalidate the series. Recorded failures suppress that product's aggregates and return exit code 2.
+
+The analyzer checks OS version and processor count. Confirm the same measurement code, condition and independent trials separately. The median gives each run equal weight. The range describes observed variation, not a confidence interval. Zero recorded ticks are possible. Do not rank unmatched workloads.
+
+## Collection
+
 The [first accessibility probe](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51859871972) found no visible document or editable field for any app. The revised discovery mode requests renderer accessibility at launch through WebView2 or Electron and samples the raw tree twice, three seconds apart. Do not use any launch times from discovery as performance results. The default sampling mode passes neither option.
 
 The report includes CPU time in intervals with process starts, the number of such intervals, the largest interval CPU time and the number with no recorded ticks. These are aggregate observations. They cannot attribute CPU use to a particular process. Zero ticks may reflect limited counter precision.

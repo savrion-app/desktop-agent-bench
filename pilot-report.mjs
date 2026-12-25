@@ -50,6 +50,7 @@ export function pilotReport(input) {
         s.ActiveProcesses<=active+s.NewProcesses)
       active=s.ActiveProcesses
       starts+=s.NewProcesses
+      valid(starts+t.Processes<=0xffffffff)
     }
     valid(metric(s.ElapsedMs) && s.ElapsedMs>0 && metric(s.ScanMs) && s.ScanMs<=period)
     valid(metric(s.CpuMs) && Number.isSafeInteger(s.PrivateCommittedBytes) && s.PrivateCommittedBytes>=0)
@@ -80,6 +81,7 @@ export function pilotReport(input) {
   return {
     product,version,os,cores,firstRootWindowMs,screenVerified:false,comparable:false,
     ...(job?{accounting:'job-v1',newProcesses:starts,finalSampleProcesses:active,
+      ...(metrics?.cpuPercentMachine>100?{warning:'CPU exceeds reported capacity. Check the processor count.'}:{}),
       activity:complete?{
         intervalsWithStarts:samples.filter(s=>s.NewProcesses>0).length,
         cpuMsInStartIntervals:samples.reduce((sum,s)=>sum+(s.NewProcesses?s.CpuMs:0),0),
