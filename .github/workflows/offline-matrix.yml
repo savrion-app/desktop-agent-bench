@@ -113,6 +113,10 @@ jobs:
             'diagnostic-test.ps1' = '^\d+ synthetic cases passed$'
             'surface.test.ps1' = '^PASS \d+ synthetic screen checks$'
             'surface-guard.test.ps1' = '^PASS \d+ controls, \d+ rejected records'
+            'orca-hints.test.ps1' = '^PASS 57 synthetic Orca hint checks$'
+            'savrion-panel.test.ps1' = '^PASS 37 synthetic Savrion panel checks$'
+            't3-panel.test.ps1' = '^Passed 28 synthetic panel cases\.$'
+            'panel-guard.test.ps1' = '^PASS three legacy-compatible discovery records and 79 invalid messages rejected$'
           }
           $found = @(Get-ChildItem -LiteralPath . -File -Filter '*test*.ps1' | ForEach-Object { $_.Name })
           if (Compare-Object @($suites.Keys) $found) { throw 'Review the changed PowerShell test list.' }

@@ -1,4 +1,4 @@
-param([long]$Window,[int]$Owner)
+param([long]$Window,[int]$Owner,[ValidateSet('savrion','t3','orca')][string]$PanelProduct)
 $ErrorActionPreference='Stop'
 function Get-SurfaceSummary([object[]]$Items){
     $seen=$edits=$matchesFound=$documents=0
@@ -56,5 +56,27 @@ try {
     $summary.secondRawCount=$nodes.Count
     $summary.buttons=@($items|Where-Object Kind -eq 'Button').Count
     $summary.texts=@($items|Where-Object Kind -eq 'Text').Count
+    # Optional second line. Retain the original summary for callers without a product.
+    if($PanelProduct){
+        $panel=switch -CaseSensitive ($PanelProduct){
+            'savrion' {
+                . "$PSScriptRoot/savrion-panel.ps1"
+                Get-SavrionPanel -Items $items
+            }
+            'orca' {
+                . "$PSScriptRoot/orca-hints.ps1"
+                $hints=Get-OrcaHints -Items $items
+                $hints.Add('verified',$false)
+                $hints
+            }
+            't3' {
+                . "$PSScriptRoot/t3-panel.ps1"
+                Get-T3PanelEvidence -Root $root -Nodes $nodes -Owner $Owner
+            }
+            default {throw 'product'}
+        }
+        if($root.Current.ProcessId -ne $Owner){throw 'window'}
+    }
     $summary | ConvertTo-Json -Compress
+    if($PanelProduct){$panel | ConvertTo-Json -Compress}
 }catch{exit 1}

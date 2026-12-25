@@ -2,6 +2,8 @@
 
 ## What the pilot establishes
 
+The discovery option prints a SURFACE summary followed by a PANEL record. The latter reports only named yes/no hints for that product. For Savrion it checks for a new-chat editor and potentially conflicting controls. For T3 Code it looks for an optional setup button in a shared panel. For Orca it distinguishes possible chat controls from setup, workspace and search labels. The probes do not click, focus, type or publish control text. A positive hint cannot establish readiness. A negative hint can also mean the accessibility tree omitted a control.
+
 The [renderer probe](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51860171348) found different first-run states. Savrion exposed one editable control, Orca showed setup and project hints, and T3 Code showed sign-in and setup hints with no editable control. These were separate discovery runs. The observations do not verify the exact screen of a resource trial. Keep comparisons of idle CPU and memory on hold.
 
 To check repeatability, save a JSON array with one object per job. Each object has a `run` field (the GitHub run ID as a string) and an `input` field (the full JSON object following JOBPILOT). Run `node repeat.mjs series.json` offline. Include each app exactly once in each of at least three batches. Keep failures. Missing jobs or malformed data invalidate the series. Recorded failures suppress that product's aggregates and return exit code 2.

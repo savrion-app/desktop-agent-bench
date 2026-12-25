@@ -89,7 +89,7 @@ try {
         $window=$app.Root.MainWindowHandle.ToInt64()
         if($app.Root.HasExited -or !$window){throw 'closed'}
         $probe=[Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe")
-        $probe.Arguments="-NoProfile -NonInteractive -File ./surface.ps1 -Window $window -Owner $($app.Root.Id)"
+        $probe.Arguments="-NoProfile -NonInteractive -File ./surface.ps1 -Window $window -Owner $($app.Root.Id) -PanelProduct $Product"
         $probe.WorkingDirectory=$PWD.Path
         $probe.UseShellExecute=$false
         $probe.CreateNoWindow=$true
@@ -101,11 +101,13 @@ try {
         if(!$check.WaitForExit(30000)){$check.Kill($true);throw 'timeout'}
         if($check.ExitCode){throw 'failed'}
         . ./surface-guard.ps1
-        $record=ConvertTo-SafeSurfaceJson $out.Result
+        . ./panel-guard.ps1
+        $record=ConvertTo-SafeDiscovery -Raw $out.Result -Product $Product
         $check.Dispose()
         $app.Root.Refresh()
         if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
-        Write-Output ('SURFACE '+$record)
+        Write-Output ('SURFACE '+$record.surface)
+        Write-Output ('PANEL '+$record.panel)
         return
     }
     $state='settle'
