@@ -1,0 +1,30 @@
+name: Mac display preflight
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  display:
+    if: github.repository == 'savrion-app/desktop-agent-bench' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 5
+    steps:
+      - name: Check host capabilities without requesting access
+        run: |
+          uname -m
+          sw_vers -productVersion
+          swift - <<'SWIFT'
+          import Foundation
+          import CoreGraphics
+          import ApplicationServices
+          let display = CGMainDisplayID()
+          guard let current = CGDisplayCopyDisplayMode(display) else {
+              print("No current display mode")
+              exit(2)
+          }
+          let modes = CGDisplayCopyAllDisplayModes(display, nil) as? [CGDisplayMode] ?? []
+          func adequate(_ m: CGDisplayMode) -> Bool { m.width >= 1680 && m.height >= 1060 }
+          print("Current points", current.width, current.height, "Hz (0 means unknown)", current.refreshRate)
+          print("Modes at least 1680 x 1060", modes.filter(adequate).count)
+          print("Of those with reported 60 Hz", modes.filter { adequate($0) && abs($0.refreshRate - 60) < 0.1 }.count)
+          print("Swift probe only. Screen capture", CGPreflightScreenCaptureAccess(), "Accessibility", AXIsProcessTrusted())
+          SWIFT
