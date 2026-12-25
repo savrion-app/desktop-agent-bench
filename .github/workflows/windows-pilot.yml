@@ -1,0 +1,21 @@
+name: Windows eligibility pilot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    if: github.repository == 'savrion-app/desktop-agent-bench' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: windows-2022
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        product: [savrion, t3, orca]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify the fixed installer and observe a fresh launch
+        shell: pwsh
+        run: ./pilot.ps1 -Product ${{ matrix.product }}

@@ -22,7 +22,7 @@ These are the initial downloads for three pinned releases. Shared runtimes and l
 
 Use a writable temporary directory outside a Git checkout. The fixture tests require a filesystem supporting links. The tests refuse to generate a project inside a repository.
 
-Use Node.js 24 and run these commands from this folder. No npm dependencies. Only the download-size command contacts a service. It reads public metadata from GitHub without authentication and downloads no installers.
+Use Node.js 24 and run these commands from this folder. No npm dependencies. These quickstart commands work offline. The separate [manual Windows pilot](PILOT.md) downloads and runs installers on disposable GitHub runners.
 
 ```sh
 node preflight.mjs

@@ -1,0 +1,87 @@
+param([Parameter(Mandatory)][ValidateSet('savrion','t3','orca')][string]$Product)
+$ErrorActionPreference='Stop'
+if(!$IsWindows -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
+   $env:GITHUB_REPOSITORY -ne 'savrion-app/desktop-agent-bench' -or
+   $env:GITHUB_EVENT_NAME -ne 'workflow_dispatch' -or $env:GITHUB_REF -ne 'refs/heads/main'){
+    throw 'Only run this pilot in the manual public hosted workflow.'
+}
+$state='setup'
+$app=$null
+try {
+    $spec=(Get-Content ./pilot.json -Raw | ConvertFrom-Json).$Product
+    $row=(Get-Content ./downloads.json -Raw | ConvertFrom-Json).rows[$spec.index]
+    if($row.repo -ne @{savrion='savrion-app/savrion';t3='pingdotgg/t3code';orca='stablyai/orca'}[$Product]){throw 'product'}
+    $base=Join-Path $env:RUNNER_TEMP ('trial-'+[guid]::NewGuid().ToString('N').Substring(0,8))
+    if($base -match '\s' -or $base.Length -gt 68){throw 'directory'}
+    New-Item $base -ItemType Directory | Out-Null
+    $installer=Join-Path $base 'setup.exe'
+    $dest=Join-Path $base 'app'
+    $state='compile'
+    Add-Type -TypeDefinition ((Get-Content ./windows-fast.cs -Raw)+"`n"+(Get-Content ./job-launch.cs -Raw))
+    $state='download'
+    $url='https://github.com/'+$row.repo+'/releases/download/'+$row.tag+'/'+$row.asset
+    Invoke-WebRequest -Uri $url -OutFile $installer -TimeoutSec 180
+    $state='integrity'
+    if((Get-Item $installer).Length -ne $row.bytes -or (Get-FileHash $installer).Hash -ne $spec.sha){throw 'artifact'}
+    Write-Output "Verified $Product $($row.tag), $($row.bytes) bytes."
+    $state='install'
+    $setup=[Diagnostics.ProcessStartInfo]::new($installer)
+    $setup.UseShellExecute=$false
+    $setup.CreateNoWindow=$true
+    $setup.RedirectStandardOutput=$true
+    $setup.RedirectStandardError=$true
+    $setup.Environment.Clear()
+    foreach($key in 'TEMP','TMP','SystemRoot','windir','ProgramFiles','ProgramFiles(x86)','ProgramData','LOCALAPPDATA','APPDATA','USERPROFILE','SystemDrive','ComSpec','PUBLIC','USERNAME','PROCESSOR_ARCHITECTURE'){
+        $value=[Environment]::GetEnvironmentVariable($key)
+        if($value){$setup.Environment[$key]=$value}
+    }
+    $setup.Environment['PATH']=[Environment]::SystemDirectory+';'+$env:windir
+    $setup.Arguments="/S /D=$dest"
+    $setup.WorkingDirectory=$base
+    $p=[Diagnostics.Process]::Start($setup)
+    $p.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null) | Out-Null
+    $p.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null) | Out-Null
+    if(!$p.WaitForExit(150000)){$p.Kill($true);throw 'timeout'}
+    Write-Output "Installer exit $($p.ExitCode)"
+    if($p.ExitCode -ne 0){throw 'exit'}
+    $p.Dispose()
+    $state='installed executable'
+    $choices=@($spec.exe)
+    if($Product -eq 't3'){$choices+=@('T3 Code (Beta).exe','t3code.exe')}
+    $files=@(Get-ChildItem -LiteralPath $dest -File -Filter '*.exe' | Where-Object {$choices -contains $_.Name})
+    if($files.Count -ne 1){throw 'ambiguous'}
+    $exe=$files[0].FullName
+    if($Product -ne 'savrion' -and !(Test-Path -LiteralPath (Join-Path $dest 'resources/app.asar') -PathType Leaf)){throw 'payload'}
+    $version=$files[0].VersionInfo.ProductVersion
+    if($version -notmatch ('^'+[regex]::Escape($row.tag.TrimStart('v'))+'($|[.+-])')){$state='version mismatch';throw 'version'}
+    $state='unexpected auto-start'
+    if(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq $exe}){throw 'already running'}
+    $state='launch'
+    $app=[SavrionTrial.Launch]::new($exe)
+    $first=$null
+    while($app.Clock.ElapsedMilliseconds -lt 30000){
+        $app.Root.Refresh()
+        if($app.Root.HasExited){throw 'closed'}
+        if($app.Root.MainWindowHandle -ne [IntPtr]::Zero){$first=$app.Clock.Elapsed.TotalMilliseconds;break}
+        Start-Sleep -Milliseconds 20
+    }
+    if($null -eq $first){$state='no root window';throw 'window'}
+    Write-Output "First root window observed after $([math]::Round($first)) ms. Input readiness unknown."
+    $state='settle'
+    Start-Sleep -Seconds 60
+    $app.Root.Refresh()
+    if($app.Root.HasExited -or !$app.Root.MainWindowHandle){throw 'closed'}
+    $state='sample'
+    $trial=[SavrionTrial.Observer]::Observe($app.Source,60,1000)
+    $app.Root.Refresh()
+    if($app.Root.HasExited -or !$app.Root.MainWindowHandle){throw 'closed'}
+    $trial=$trial | Select-Object Processes,RequestedIntervals,IntervalMs,BaselineScanMs,Failure,FailureIndex,CpuPercentOneCore,MaxPrivateCommittedBytes,Eligible,@{n='Samples';e={@($_.Samples | Select-Object ElapsedMs,ScanMs,CpuMs,PrivateCommittedBytes)}}
+    $data=[ordered]@{product=$Product;version=$row.tag;os=[Environment]::OSVersion.Version.ToString();cores=[Environment]::ProcessorCount;firstRootWindowMs=$first;screenVerified=$false;comparable=$false;trial=$trial}
+    Write-Output ('PILOT '+($data | ConvertTo-Json -Compress -Depth 6))
+    if(!$trial.Eligible){throw 'invalid'}
+} catch {
+    Write-Output "Pilot incomplete at $state. Withhold comparison."
+    exit 1
+} finally {
+    if($app){$app.Dispose()}
+}
