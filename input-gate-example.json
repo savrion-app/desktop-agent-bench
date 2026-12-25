@@ -1,0 +1,28 @@
+{
+  "synthetic": true,
+  "delay": 1000,
+  "tolerance": 20,
+  "deadline": 3000,
+  "events": [
+    {"kind":"window","at":100},
+    {
+      "kind":"opportunity","at":1000,
+      "surface":{
+        "role":"agent-draft","candidates":1,
+        "disposableGuest":true,"exclusiveDesktop":true,"offline":true,
+        "noAccounts":true,"noProvider":true,"noProject":true,"noHistory":true,
+        "noClipboard":true,"noShortcuts":true,"noSubmission":true,"noQueue":true,
+        "capabilityVerified":true,"safeFocusRoute":true,"noModifiers":true,"noIME":true,"verifiedBuild":true,"previousExit":true,"verifiedOwner":true,
+        "containedRoute":true,"stableTarget":true,"visible":true,"enabled":true,
+        "writable":true,"empty":true,"nonSecret":true,"observer":true,
+        "setup":false,"signin":false,"project":false,"modal":false,
+        "skip":false,"later":false
+      }
+    },
+    {"kind":"one","at":1030},
+    {"kind":"restored","at":1100},
+    {"kind":"confirm-one","at":1530},
+    {"kind":"deadline","at":3000},
+    {"kind":"cleanup","at":3100,"discarded":true,"exited":true,"noPending":true}
+  ]
+}

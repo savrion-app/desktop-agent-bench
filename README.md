@@ -51,6 +51,10 @@ Use `node save.mjs NEW_FILE COMMAND ARGUMENTS` to preserve UTF-8 bytes. Supporte
 
 ## Running a study
 
+Use Node 24.11 or later in the Node 24 series for these offline checks. The [first-character checker](INPUT-GATE.md) tests whether the evidence shows a draft was typed, kept and restored. The [matched history generator](MATCHED.md) keeps the target chats at the same positions across 5 and 5,000 chats. [Check both traces](MATCHED-CHECK.md) before comparing switch times. Synthetic examples give no app scores.
+
+The manual Mac display preflight lists available screen modes and checks the Swift process's current permissions. It does not grant permissions, open apps or qualify a machine for ADEMark.
+
 Read [what the memory counters mean](MEMORY.md) before comparing operating systems.
 
 * [Switch chats and check unsent drafts](SWITCHING.md) with 5 or 5,000 chats.
