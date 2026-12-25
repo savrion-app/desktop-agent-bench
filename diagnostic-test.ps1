@@ -84,7 +84,7 @@ Add-Type -TypeDefinition (($parts + $fixture) -join [Environment]::NewLine)
 foreach ($case in 'steady','zero','max','overlap','between','rollback','private','enum','read','race','reuse','late') {
     $r = [SavrionTrial.CpuFixture]::Run($case)
     if (($r | ConvertTo-Json -Depth 8) -match 'PRIVATE_NAME|456781|78901234|\.exe') { throw "Privacy $case" }
-    $original = @{ read='read'; race='membership'; reuse='identity'; late='timing' }[$case]
+    $original = @{ between='counters'; read='read'; race='membership'; reuse='identity'; late='timing' }[$case]
     $extra = @{ between='counters'; rollback='counters'; private='classification'; enum='classification'; reuse='identity' }[$case]
     if ($r.Observation.Failure -ne $original -or $r.Failure -ne $extra) { throw "Failure $case" }
     if ($original -and ($r.Observation.FailureIndex -ne 2 -or $r.Observation.Eligible)) { throw "Observer $case" }

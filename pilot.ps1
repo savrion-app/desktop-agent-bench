@@ -100,31 +100,32 @@ try {
         $check.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null) | Out-Null
         if(!$check.WaitForExit(30000)){$check.Kill($true);throw 'timeout'}
         if($check.ExitCode){throw 'failed'}
-        $record=$out.Result | ConvertFrom-Json
+        . ./surface-guard.ps1
+        $record=ConvertTo-SafeSurfaceJson $out.Result
         $check.Dispose()
         $app.Root.Refresh()
         if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
-        if($record.state -cnotin 'unknown','other','signin','setup','project','candidate','ambiguous'){throw 'invalid'}
-        Write-Output ('SURFACE '+($record | ConvertTo-Json -Compress))
+        Write-Output ('SURFACE '+$record)
         return
     }
     $state='settle'
     Start-Sleep -Seconds 150
     $app.Root.Refresh()
-    if($app.Root.HasExited -or !$app.Root.MainWindowHandle){throw 'closed'}
+    if($app.Root.HasExited -or $app.Root.MainWindowHandle -eq [IntPtr]::Zero){throw 'closed'}
+    $measuredWindow=$app.Root.MainWindowHandle
     $state='sample'
     if($Diagnostic){
         $state='CPU diagnostic'
         $json=Invoke-CpuDiagnostic -Launch $app -VerifiedRootPath $exe
         $app.Root.Refresh()
-        if($app.Root.HasExited -or !$app.Root.MainWindowHandle){throw 'closed'}
+        if($app.Root.HasExited -or $app.Root.MainWindowHandle -ne $measuredWindow){throw 'window changed'}
         Write-Output "CPUDIAG $json"
         if(!($json | ConvertFrom-Json).complete){throw 'incomplete'}
         return
     }
     $trial=[SavrionTrial.Observer]::ObserveJob($app.Source,60,1000)
     $app.Root.Refresh()
-    if($app.Root.HasExited -or !$app.Root.MainWindowHandle){throw 'closed'}
+    if($app.Root.HasExited -or $app.Root.MainWindowHandle -ne $measuredWindow){throw 'window changed'}
     $trial=$trial | Select-Object Processes,RequestedIntervals,IntervalMs,BaselineScanMs,Failure,FailureIndex,CpuPercentOneCore,MaxPrivateCommittedBytes,Eligible,@{n='Samples';e={,@($_.Samples | Select-Object ElapsedMs,ScanMs,CpuMs,PrivateCommittedBytes,ActiveProcesses,NewProcesses)}}
     $data=[ordered]@{product=$Product;version=$row.tag;os=[Environment]::OSVersion.Version.ToString();cores=[Environment]::ProcessorCount;firstRootWindowMs=$first;screenVerified=$false;comparable=$false;trial=$trial}
     $data.accounting='job-v1'

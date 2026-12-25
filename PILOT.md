@@ -10,6 +10,12 @@ The analyzer checks OS version and processor count. Confirm the same measurement
 
 ## Collection
 
+To convert three or more complete UTF-8 logs from `gh run view RUN --log`, run `node log-reader.mjs RUN1 FILE1 RUN2 FILE2 RUN3 FILE3` and save stdout as UTF-8. Use one numeric ID and one unmodified local file per batch. Only the validated series goes to stdout. Confirm the run IDs and attempt numbers at the source. Text files cannot prove provenance. Keep the original logs private.
+
+Save only the JSON after CPUDIAG and run `node cpu-reader.mjs record.json` with Node 24. Exit 2 flags uncertainty or incompleteness. Exit 1 means invalid input. The reader checks exact counter arithmetic and reports milliseconds.
+
+Runs through bdae32c checked process exit but could miss a lost window handle. Later runs require a nonzero main window at the start of sampling and the same handle at the end. Neither check proves continuous visibility.
+
 The [follow-up discovery](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51860976655) identified a Savrion edit named New chat, T3 Code's Skip for now button and Orca's Set up later button. No button was pressed. The screens differ.
 
 Select diagnostic alone to collect CPU group totals in a separate trial. CPUDIAG records use 100 ns ticks. The root is the original process. Group hints use the same executable path, WebView2, savrion-engine, console host or other. Only processes observed at both ends contribute group deltas. Residual is the job total minus these deltas and can be negative due to counter timing. It does not identify a particular process. The low and high bounds reflect changes during the first and final scans, assuming coherent counters. The uncertainty flag covers changing membership, observed boundary motion, negative intervals and unmatched totals. Timing precision and observer overhead still limit interpretation even when this flag is false. Use these records only to investigate activity within an app.

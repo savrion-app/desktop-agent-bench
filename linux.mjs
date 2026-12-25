@@ -56,6 +56,7 @@ function options([pid, ...args]) {
 function aggregate(report) {
   const { samples, ticksPerSecond } = report
   const last = samples.at(-1), baseline = new Map(), previous = new Map()
+  let parentChanged = false, shortCpuWindow = false
   let churn = false, backwards = false, cpu = 0
   for (const sample of samples) {
     if (sample !== samples[0] && previous.size !== sample.processes.length) churn = true
@@ -64,7 +65,10 @@ function aggregate(report) {
       else {
         const old = previous.get(p.pid)
         if (old?.startTicks !== p.startTicks) churn = true
-        else if (p.userTicks < old.userTicks || p.systemTicks < old.systemTicks || p.atMs <= old.atMs) backwards = true
+        else {
+          if (p.parent !== old.parent) parentChanged = true
+          if (p.userTicks < old.userTicks || p.systemTicks < old.systemTicks || p.atMs <= old.atMs) backwards = true
+        }
       }
     }
     previous.clear()
@@ -72,16 +76,26 @@ function aggregate(report) {
   }
   const failures = samples.reduce((sum, s) => sum + s.failures.length, 0)
   const complete = !failures && samples.length === report.requestedSamples
-  const stable = complete && !churn && !backwards
+  const elapsedMs = last.atMs - samples[0].atMs
+  const stable = complete && !churn && !parentChanged && !backwards
   if (stable && ticksPerSecond && samples.length > 1) {
     for (const p of last.processes) {
       const start = baseline.get(p.pid)
+      // Avoid extrapolating from a single tick or a window shortened by
+      // more than one host tick relative to the measured observation span.
+      const windowMs = p.atMs - start.atMs
+      const tickMs = 1000 / ticksPerSecond
+      if (windowMs <= tickMs || elapsedMs - windowMs > tickMs + 1e-6) {
+        shortCpuWindow = true
+        cpu = null
+        break
+      }
       cpu += 100000 * ((p.userTicks - start.userTicks) + (p.systemTicks - start.systemTicks)) /
-        ticksPerSecond / (p.atMs - start.atMs)
+        ticksPerSecond / windowMs
     }
   } else cpu = null
-  return { complete, failures, membershipChanged: churn, invalidCountersOrTime: backwards,
-    elapsedMs: last.atMs - samples[0].atMs, cpuPercentOneCore: cpu }
+  return { complete, failures, parentChanged, shortCpuWindow, membershipChanged: churn, invalidCountersOrTime: backwards,
+    elapsedMs, cpuPercentOneCore: cpu }
 }
 
 export async function observe(args, {

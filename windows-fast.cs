@@ -159,6 +159,7 @@ namespace SavrionTrial {
                 Roster first = null;
                 double origin = now(), last = 0, cpu = 0, elapsed = 0;
                 long max = 0;
+                long lastJobClose = 0;
                 for (i = 0; i <= count; i++) {
                     double due = i * (double)delay;
                     double left = due - (now() - origin);
@@ -171,7 +172,7 @@ namespace SavrionTrial {
                     long ticks = 0, bytes = 0;
                     uint added=0;
                     if(job) {
-                        if(roster.JobTicks<0 || roster.JobTicks<first.JobTicks || roster.Ever<first.Ever)
+                        if(roster.JobTicks<lastJobClose || roster.Ever<first.Ever)
                             throw new Invalid("counters");
                         ticks=roster.JobTicks-first.JobTicks;
                         added=roster.Ever-first.Ever;
@@ -195,6 +196,8 @@ namespace SavrionTrial {
                     var endRoster=source.Members();
                     Validate(endRoster, first, source.Root);
                     if(job && endRoster.JobTicks<roster.JobTicks) throw new Invalid("counters");
+                    // Validate every read in order, while measuring CPU from opening reads only.
+                    if(job) lastJobClose=endRoster.JobTicks;
                     double end = now() - origin;
                     if (!(end >= start && start >= due && end <= due + delay)) throw new Invalid("timing");
                     if (i == 0) report.BaselineScanMs = end - start;

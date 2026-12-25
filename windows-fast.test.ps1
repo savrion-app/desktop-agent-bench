@@ -17,6 +17,8 @@ namespace SavrionTrial {
             if (Fault=="missing-start" && step==2) ever=3;
             var ids = step==1 ? new uint[]{11} : new uint[]{11,12};
             long cpu = Fault=="cpu" && step==2 ? 0 : 500+step*2000000;
+            // A one-tick decline from scan 1 close to scan 2 open, despite rising opening values.
+            if (Fault=="between" && checks==4) cpu+=2000001;
             return new Roster(ever,ids) { JobTicks=cpu };
         }
         public Member Read(uint id) { return new Member(id==11?10:9,0,500); }
@@ -67,8 +69,9 @@ $ok = [SavrionTrial.FakeSource]::Trial('')
 $job = [SavrionTrial.ChangingSource]::Trial('')
 if (!$job.Eligible -or $job.Processes -ne 2 -or $job.CpuPercentOneCore -ne 20 -or $job.Samples[0].PrivateCommittedBytes -ne 500 -or
     $job.MaxPrivateCommittedBytes -ne 1000 -or $job.Samples[1].NewProcesses -ne 1) {throw 'Job accounting failed'}
-foreach ($fault in 'race','rollback','cpu','missing-start'){
+foreach ($fault in 'race','rollback','cpu','missing-start','between'){
     $bad=[SavrionTrial.ChangingSource]::Trial($fault)
+    if ($fault -eq 'between' -and ($bad.Failure -ne 'counters' -or $bad.FailureIndex -ne 2 -or $bad.Samples.Count -ne 1)){throw $fault}
     if ($bad.Eligible -or $null -ne $bad.CpuPercentOneCore -or $null -ne $bad.MaxPrivateCommittedBytes){throw $fault}
 }
 if (!$ok.Eligible -or $ok.Processes -ne 2 -or $ok.Samples.Count -ne 2 -or
@@ -96,4 +99,4 @@ foreach ($key in $cases.Keys) {
         throw "Expected sanitized rejection for $key"
     }
 }
-'PASS synthetic steady and changing trials and 14 failure cases. Windows calls were not executed.'
+'PASS synthetic steady and changing trials and 15 failure cases. Windows calls were not executed.'

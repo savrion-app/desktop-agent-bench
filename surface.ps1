@@ -47,7 +47,7 @@ try {
         if($c.IsOffscreen -or $c.BoundingRectangle.IsEmpty -or $c.BoundingRectangle.Width -le 0 -or $c.BoundingRectangle.Height -le 0){continue}
         $private=$c.IsPassword
         $kind=$c.ControlType.ProgrammaticName.Split('.')[-1]
-        $label=if(!$private -and $kind -in 'Edit','Button','Text','Hyperlink','Group'){[string]$c.Name}else{''}
+        $label=if(!$private -and $c.IsEnabled -and (($kind -eq 'Edit' -and $c.IsKeyboardFocusable) -or $kind -in 'Button','Text','Hyperlink','Group')){[string]$c.Name}else{''}
         [pscustomobject]@{Kind=$kind;Label=$label;Password=$private;Focusable=$c.IsKeyboardFocusable;Enabled=$c.IsEnabled;Hidden=$false}
     })
     if($root.Current.ProcessId -ne $Owner){throw 'window'}

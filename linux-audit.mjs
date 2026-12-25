@@ -14,6 +14,10 @@ export function audit(report) {
   const { samples, summary, requestedSamples, requestedIntervalMs: period, ticksPerSecond } = report
   check(Array.isArray(samples) && samples.length && positive(requestedSamples) && positive(period))
   check(summary && ['complete', 'membershipChanged', 'invalidCountersOrTime'].every(k => typeof summary[k] === 'boolean'))
+  const signals = ['parentChanged', 'shortCpuWindow']
+  for (const key of signals) {
+    if (key in summary) check(typeof summary[key] === 'boolean')
+  }
   check(count(summary.failures) && (summary.cpuPercentOneCore === null || nonnegative(summary.cpuPercentOneCore)))
   check(ticksPerSecond === null || positive(ticksPerSecond))
   const raw = 'root' in report
@@ -41,9 +45,13 @@ export function audit(report) {
     if (s.scanMs >= period) flags.add('slowScan')
     maxScan = Math.max(maxScan, s.scanMs)
     if (s.endMs < s.atMs || Math.abs(s.endMs - s.atMs - s.scanMs) > 1e-6) flags.add('invalidTime')
+    // The observer anchors subsequent deadlines to the first actual start.
+    const expected = prev ? (i === 1 ? prev.atMs : prev.scheduledMs) + (s.missedDeadlines + 1) * period : 0
+    if ((!prev && s.missedDeadlines) || Math.abs(s.scheduledMs - expected) > 1e-6 ||
+        s.atMs + 1e-6 < s.scheduledMs) flags.add('invalidTime')
     if (prev) {
       const gap = s.atMs - prev.atMs
-      if (gap <= 0 || s.atMs < prev.endMs) flags.add('invalidTime')
+      if (gap <= 0 || s.atMs < prev.endMs || s.scheduledMs + 1e-6 < prev.endMs) flags.add('invalidTime')
       if (gap >= 2 * period) flags.add('longGap')
       if (prev.processCount !== s.processCount) flags.add('processCountChange')
       maxGap = Math.max(maxGap, gap)
@@ -86,9 +94,30 @@ export function audit(report) {
   if (samples.length !== requestedSamples) warnings.push('sample-count-mismatch')
   if (samples.length < 2) warnings.push('no-interval')
   if (!summary.complete || failures !== summary.failures || summary.elapsedMs !== span) warnings.push('incomplete-or-inconsistent-summary')
+  if (!raw && signals.some(key => !Object.hasOwn(summary, key))) warnings.push('public-signals-unavailable')
+  if (summary.parentChanged) warnings.push('reported-parent-change')
+  if (summary.shortCpuWindow) warnings.push('short-cpu-window')
   if (summary.membershipChanged) warnings.push('reported-membership-change')
   if (summary.invalidCountersOrTime) warnings.push('reported-counter-or-time-issue')
   if (ticksPerSecond === null || summary.cpuPercentOneCore === null) warnings.push('cpu-rate-unavailable')
+  if (raw && !affected && !warnings.length) {
+    const baseline = new Map(samples[0].processes.map(p => [p.pid, p]))
+    let expectedCpu = 0
+    for (const p of samples.at(-1).processes) {
+      const first = baseline.get(p.pid)
+      const windowMs = p.atMs - first.atMs
+      const elapsedTicks = windowMs * ticksPerSecond / 1000
+      if (elapsedTicks <= 1 || span - windowMs > 1000 / ticksPerSecond + 1e-6) {
+        warnings.push('short-cpu-window')
+        break
+      }
+      const used = (p.userTicks - first.userTicks) + (p.systemTicks - first.systemTicks)
+      expectedCpu += 100 * used / elapsedTicks
+    }
+    if (!warnings.length && Math.abs(summary.cpuPercentOneCore - expectedCpu) > 1e-9 * Math.max(1, expectedCpu)) {
+      warnings.push('cpu-summary-mismatch')
+    }
+  }
   // A single interior appearance can also reflect missed reads. It is not a lifetime estimate.
   const isolated = [...sightings.values()].filter(x => x.count === 1 && x.first > 0 && x.first < samples.length - 1).length
   return {

@@ -41,8 +41,9 @@ test('known gaps are explicit and break streaks without fabricating drops',()=>{
     const r=frames(data)
     assert(r.incomplete)
     assert.deepEqual(r.gaps,[{boundary,ms:1000,long:true}])
-    assert.equal(r.estimate.longestStutterStreak,1)
-    assert.equal(r.estimate.missedSlots,2)
+    assert.equal(r.estimate,null)
+    assert.deepEqual(r.segments.map(s=>s.estimate.longestStutterStreak),[1,1])
+    assert.deepEqual(r.segments.map(s=>s.estimate.missedSlots),[1,1])
     assert.equal(r.observedMs,40)
     assert.equal(r.coverage,40/1040)
   }
@@ -64,10 +65,11 @@ test('short refresh transitions exclude only the unclassified interval',()=>{
   assert.equal(unknown.intervalMs.max,10)
 })
 
-test('half slots round up, subperiod jitter cannot offset stalls',()=>{
+test('half slots have ambiguous rounding',()=>{
   const data=trace([0,14,20,35,40])
   data.source='callback'
-  assert.equal(frames(data).estimate.missedSlots,1)
+  assert.equal(frames(data).estimate,null)
+  assert(frames(data).slotAmbiguity)
   assert.equal(frames(data).source,'callback')
 })
 
@@ -75,7 +77,7 @@ test('unobserved edges and empty captures cannot masquerade as smooth runs',()=>
   for(const ts of [[],[20],[0,10],[90,100]]){
     const r=frames(trace(ts,100,100))
     assert(r.incomplete)
-    if(ts.length<2) assert.equal(r.estimate,null)
+    assert.equal(r.estimate,null)
     assert.equal(r.coverage,ts.length<2?0:0.1)
   }
   const data=trace([11,21,31],100,37)
@@ -84,6 +86,55 @@ test('unobserved edges and empty captures cannot masquerade as smooth runs',()=>
   assert.equal(r.leadingMs,1)
   assert.equal(r.trailingMs,6)
   assert(!r.incomplete)
+})
+
+test('independent limits catch a clipped trace with a rewritten end',()=>{
+  const data=trace([0,10,20])
+  const capture={startMs:0,endMs:1000,complete:true,resolutionMs:0.1}
+  assert.equal(frames(data).windowVerified,null)
+  for (const evidence of [capture,{...capture,endMs:20,complete:false}]) {
+    const r=frames(data,evidence)
+    assert(r.incomplete)
+    assert.equal(r.windowVerified,false)
+    assert.equal(r.estimate,null)
+  }
+  assert.equal(frames(data,{...capture,endMs:20}).windowVerified,true)
+  assert.throws(()=>frames(data,{...capture,resolutionMs:-1}))
+})
+
+test('fixed cadence, drift and half slots at common display rates',()=>{
+  for (const hz of [60,120,144]) {
+    const fixed=step=>trace(Array.from({length:101},(_,i)=>i*step*1000/hz),hz)
+    assert.equal(frames(fixed(hz/12)).estimate.missedSlots,100*(hz/12-1))
+    assert(frames(fixed(1.4)).cadenceMismatch)
+    assert.equal(frames(fixed(1.4)).estimate,null)
+    assert(frames(fixed(1.5)).slotAmbiguity)
+    assert.equal(frames(fixed(1.5)).estimate,null)
+  }
+})
+
+test('nominal threshold counts tolerate floating error and flag uncertain intervals',()=>{
+  const data=trace(Array.from({length:101},(_,i)=>(3*i+1)*1000/60),60)
+  assert.equal(frames(data).atLeast50Ms,100)
+  assert.equal(frames(data).near50Ms,100)
+  const coarse=frames(trace([0,14,63,162]),{startMs:0,endMs:162,complete:true,resolutionMs:2})
+  assert(coarse.slotAmbiguity)
+  assert.equal(coarse.estimate,null)
+  assert.equal(coarse.near50Ms,1)
+  assert.equal(coarse.near100Ms,1)
+})
+
+test('capture edges include rounding uncertainty and drift cannot cancel later',()=>{
+  for (const hz of [60,120,144]) {
+    const r=frames(trace([0,1000/hz],hz,2500/hz))
+    assert(r.incomplete)
+    assert.equal(r.estimate,null)
+  }
+  const capture={startMs:0,endMs:24,complete:true,resolutionMs:2}
+  assert(frames(trace([0,10],100,24),capture).incomplete)
+  const ts=Array.from({length:201},(_,i)=>i<=100?6*i:600+14*(i-100))
+  assert(frames(trace(ts)).cadenceMismatch)
+  assert.equal(frames(trace([0,0.001],100,14)).estimate,null)
 })
 
 test('strict timestamps, rates, bounds and field names',()=>{

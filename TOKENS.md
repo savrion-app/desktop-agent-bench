@@ -24,6 +24,8 @@ Check whether input includes cached reads and output includes reasoning before s
 
 ## Offline check
 
+Run `node tokens.mjs --example` for the synthetic demonstration and `node --test tokens.test.mjs` to check the calculator. The exported `example()` function defines the normalized input for `node tokens.mjs -` on standard input. Supply a UTF-8 JSON object up to 1 MiB. Use plain integer counts. The calculator rejects fractional and exponential notation and duplicate keys. Estimates are separate from verified charges. Do not pipe raw provider logs into this tool.
+
 Paste into a Node 24 REPL. The first example separates replay wait from the two desktop intervals. The second uses a fictional tariff in dollars per million tokens, with disjoint categories. Both attempts include a fresh context. The first failed. The repeated final record is identical.
 
 ```js

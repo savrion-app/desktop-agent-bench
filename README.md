@@ -51,6 +51,8 @@ Use `node save.mjs NEW_FILE COMMAND ARGUMENTS` to preserve UTF-8 bytes. Supporte
 
 ## Running a study
 
+Read [what the memory counters mean](MEMORY.md) before comparing operating systems.
+
 * [Switch chats and check unsent drafts](SWITCHING.md) with 5 or 5,000 chats.
 * [Measure frame pacing](FRAMES.md) during a fixed interaction, keeping rendering callbacks separate from displayed frames.
 * [Account for tokens and cost](TOKENS.md) including retries and failed tasks.
@@ -85,6 +87,8 @@ Replace 1234 with the test PID. Use actual elapsed times. Polling adds overhead 
 
 ### Linux sampler (experimental)
 
+The audit checks the sampling schedule and process parent changes. Keep raw samples private for CPU recomputation. Older public summaries without the new signals need review. A short worker observation can invalidate the CPU result.
+
 ```sh
 node linux.mjs 1234 --samples 61 --interval-ms 1000 --ticks-per-second "$(getconf CLK_TCK)" --public
 ```
@@ -96,6 +100,8 @@ To inspect an observer file offline, run `node linux-audit.mjs < observer.json` 
 ### macOS (experimental)
 
 The [macOS importer](MACOS.md) checks manually supplied observations. It has only been tested on synthetic data.
+
+Use the [cadence check](MAC-CADENCE.md) with a preselected schedule to flag gaps and drift. Require a positive timing verdict before comparing runs.
 
 ### Scope
 
