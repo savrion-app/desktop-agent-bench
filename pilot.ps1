@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][ValidateSet('savrion','t3','orca')][string]$Product)
+param([Parameter(Mandatory)][ValidateSet('savrion','t3','orca')][string]$Product,[switch]$Discovery)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 if(!$IsWindows -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
@@ -78,6 +78,32 @@ try {
     }
     if($null -eq $first){$state='no root window';throw 'window'}
     Write-Output "First root window observed after $([math]::Round($first)) ms. Input readiness unknown."
+    if($Discovery){
+        $state='read-only window discovery'
+        Start-Sleep -Seconds 30
+        $app.Root.Refresh()
+        $window=$app.Root.MainWindowHandle.ToInt64()
+        if($app.Root.HasExited -or !$window){throw 'closed'}
+        $probe=[Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe")
+        $probe.Arguments="-NoProfile -NonInteractive -File ./surface.ps1 -Window $window -Owner $($app.Root.Id)"
+        $probe.WorkingDirectory=$PWD.Path
+        $probe.UseShellExecute=$false
+        $probe.CreateNoWindow=$true
+        $probe.RedirectStandardOutput=$true
+        $probe.RedirectStandardError=$true
+        $check=[Diagnostics.Process]::Start($probe)
+        $out=$check.StandardOutput.ReadToEndAsync()
+        $check.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null) | Out-Null
+        if(!$check.WaitForExit(30000)){$check.Kill($true);throw 'timeout'}
+        if($check.ExitCode){throw 'failed'}
+        $record=$out.Result | ConvertFrom-Json
+        $check.Dispose()
+        $app.Root.Refresh()
+        if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
+        if($record.state -cnotin 'unknown','other','signin','setup','project','candidate','ambiguous'){throw 'invalid'}
+        Write-Output ('SURFACE '+($record | ConvertTo-Json -Compress))
+        return
+    }
     $state='settle'
     Start-Sleep -Seconds 150
     $app.Root.Refresh()

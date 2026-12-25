@@ -1,6 +1,11 @@
 name: Windows eligibility pilot
 on:
   workflow_dispatch:
+    inputs:
+      discovery:
+        description: Inspect accessible controls instead of measuring resources
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -18,4 +23,6 @@ jobs:
           persist-credentials: false
       - name: Verify the fixed installer and observe a fresh launch
         shell: pwsh
-        run: ./pilot.ps1 -Product ${{ matrix.product }}
+        env:
+          DISCOVERY_ONLY: ${{ inputs.discovery }}
+        run: ./pilot.ps1 -Product ${{ matrix.product }} -Discovery:($env:DISCOVERY_ONLY -eq 'true')

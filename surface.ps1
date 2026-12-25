@@ -1,0 +1,45 @@
+param([long]$Window,[int]$Owner)
+$ErrorActionPreference='Stop'
+function Get-SurfaceSummary([object[]]$Items){
+    $seen=$edits=$matchesFound=$documents=0
+    $signin=$project=$setup=$false
+    foreach($item in $Items){
+        if($item.Hidden){continue}
+        $seen++
+        if($item.Password){$signin=$true;continue}
+        if($item.Kind -eq 'Document'){$documents++}
+        if(!$item.Enabled){continue}
+        $label=$item.Label.Trim()
+        if($item.Kind -eq 'Edit' -and $item.Focusable){
+            $edits++
+            if($label -match '^(message|prompt|chat input|ask anything|send a message|what do you want to work on)\b'){$matchesFound++}
+        }
+        if($item.Kind -in 'Button','Text','Hyperlink','Group'){
+            if($label -match '^(sign in|log in|continue with (google|github)|create an account)\b'){$signin=$true}
+            if($label -match '^(open|choose|select|add) (a |an )?(project|folder|repository|repo)\b'){$project=$true}
+            if($label -match '^(welcome to|set up|connect your|install (claude code|codex)|get started)\b'){$setup=$true}
+        }
+    }
+    $state=if(!$seen){'unknown'}elseif($signin){'signin'}elseif($setup){'setup'}elseif($matchesFound -gt 1){'ambiguous'}elseif($matchesFound){'candidate'}elseif($project){'project'}else{'other'}
+    [ordered]@{state=$state;verified=$false;visible=$seen;editors=$edits;documents=$documents;candidates=$matchesFound;signinHint=$signin;setupHint=$setup;projectHint=$project}
+}
+if($MyInvocation.InvocationName -eq '.'){return}
+try {
+    if($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_REPOSITORY -ne 'savrion-app/desktop-agent-bench' -or
+       $env:GITHUB_EVENT_NAME -ne 'workflow_dispatch' -or $env:GITHUB_REF -ne 'refs/heads/main' -or !$Window -or !$Owner){throw 'scope'}
+    Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+    $root=[Windows.Automation.AutomationElement]::FromHandle([IntPtr]$Window)
+    if($root.Current.ProcessId -ne $Owner){throw 'window'}
+    $nodes=$root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Automation]::ControlViewCondition)
+    if($nodes.Count -gt 4000){throw 'limit'}
+    $items=@(foreach($node in $nodes){
+        $c=$node.Current
+        if($c.IsOffscreen -or $c.BoundingRectangle.IsEmpty -or $c.BoundingRectangle.Width -le 0 -or $c.BoundingRectangle.Height -le 0){continue}
+        $private=$c.IsPassword
+        $kind=$c.ControlType.ProgrammaticName.Split('.')[-1]
+        $label=if(!$private -and $kind -in 'Edit','Button','Text','Hyperlink','Group'){[string]$c.Name}else{''}
+        [pscustomobject]@{Kind=$kind;Label=$label;Password=$private;Focusable=$c.IsKeyboardFocusable;Enabled=$c.IsEnabled;Hidden=$false}
+    })
+    if($root.Current.ProcessId -ne $Owner){throw 'window'}
+    Get-SurfaceSummary -Items $items | ConvertTo-Json -Compress
+}catch{exit 1}

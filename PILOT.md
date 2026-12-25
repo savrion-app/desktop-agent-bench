@@ -1,5 +1,7 @@
 # Windows eligibility pilot
 
+Select discovery in the manual workflow to run a separate read-only accessibility probe 30 seconds after the first window. It reports counts and fixed categories for visible controls in that window. A sign-in link may be optional. A candidate is a focusable edit with a matching label. Neither result proves the screen state or typing readiness. The probe sends no input and saves no labels or pictures. Because UI Automation can change app behavior, discovery skips resource measurements.
+
 Manual workflow for the public repository. One fresh standard Windows runner per pinned setup file. The installer must match both the release byte count and the fixed SHA-256 digest in pilot.json. The script installs into a new temporary directory and starts only the expected executable in an isolated job. No sign-in or prompt is supplied. The runners have internet access and applications may perform first-run network activity.
 
 This is an instrumentation check. Different virtual machines, first-run dialogs, different backgrounds and unobserved helpers make results unsuitable for a performance ranking. No desktop pictures, user input, credentials or application logs are collected.
