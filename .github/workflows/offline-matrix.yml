@@ -1,0 +1,181 @@
+name: Offline kit tests across platforms
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  offline:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'savrion-app/desktop-agent-bench' && github.event.repository.private == false && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Fetch the public dispatch commit anonymously
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Expected a GitHub-hosted runner.' }
+          if ($env:GITHUB_SHA -cnotmatch '^[0-9a-f]{40}$') { throw 'Invalid dispatch commit.' }
+          git init -q .
+          if ($LASTEXITCODE) { throw 'Could not initialize the workspace.' }
+          git -c credential.helper= fetch -q --depth=1 --no-tags https://github.com/savrion-app/desktop-agent-bench.git $env:GITHUB_SHA
+          if ($LASTEXITCODE) { throw 'Anonymous fetch failed.' }
+          git -c core.autocrlf=false checkout -q --detach FETCH_HEAD
+          if ($LASTEXITCODE) { throw 'Checkout failed.' }
+          $head = git rev-parse HEAD
+          if ($LASTEXITCODE -or $head -cne $env:GITHUB_SHA) { throw 'Incorrect source revision.' }
+
+      - name: Select an existing Node 24 installation and check scratch space
+        id: prepare
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Expected a GitHub-hosted runner.' }
+          $arch = $env:RUNNER_ARCH.ToLowerInvariant()
+          $binary = if ($IsWindows) { 'node.exe' } else { 'node' }
+          $relative = if ($IsWindows) { "$arch/node.exe" } else { "$arch/bin/node" }
+          $cache = Join-Path $env:RUNNER_TOOL_CACHE 'node'
+          $choices = @(Get-ChildItem -LiteralPath $cache -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^24\.\d+\.\d+$' } |
+            Sort-Object { [version]$_.Name } -Descending |
+            ForEach-Object { Join-Path $_.FullName $relative })
+          $choices += @(Get-Command $binary -CommandType Application -ErrorAction SilentlyContinue |
+            ForEach-Object { $_.Source })
+          $node = $null
+          foreach ($candidate in $choices) {
+            if (!(Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
+            $version = & $candidate --version
+            if ($LASTEXITCODE -eq 0 -and $version -match '^v24\.\d+\.\d+$') {
+              $native = & $candidate -p 'process.arch'
+              if ($LASTEXITCODE -ne 0 -or $native -cne $arch) { continue }
+              $node = $candidate
+              break
+            }
+          }
+          if (!$node) { throw 'Node 24 is unavailable. No runtime was installed.' }
+          Write-Host "Using Node $version and PowerShell $($PSVersionTable.PSVersion)"
+          $scratch = & $node -p "require('node:fs').mkdtempSync(require('node:path').join(require('node:fs').realpathSync(process.env.RUNNER_TEMP),'kit-'))"
+          if ($LASTEXITCODE -ne 0 -or !$scratch) { throw 'Scratch setup failed.' }
+          $env:TMPDIR = $env:TEMP = $env:TMP = $scratch
+          & $node preflight.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'The scratch folder or link checks failed.' }
+          "BENCH_NODE=$node","TEMP=$scratch","TMP=$scratch","TMPDIR=$scratch" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8
+
+      - name: Run Node tests with synthetic and checked-in fixtures
+        run: |
+          $names = @(
+            'acp-deadline acp-processes acp-responder acp-stdio acp-transport checklist combine cpu-reader cpu-repeats'
+            'delays deltas downloads environment examples fixtures frames grid'
+            'input-gate linux-audit linux-integrity linux linux-smoke log-reader mac-cadence macos matched-check matched mobile'
+            'onboarding order package-version paired-binary parallel pilot-report poster precision preflight project record'
+            'repeat report save sessions share size-chart snapshot startup stats study summary switching tokens verify-project window-summary'
+          )
+          $files = @(($names -join ' ') -split ' ' | ForEach-Object { "$_.test.mjs" })
+          $found = @(Get-ChildItem -LiteralPath . -File -Filter '*.test.mjs' | ForEach-Object { $_.Name })
+          if (Compare-Object -CaseSensitive $files $found) { throw 'Review the changed Node test list.' }
+          $tap = @(& $env:BENCH_NODE --test --test-concurrency=2 --test-reporter=tap @files 2>&1)
+          $status = $LASTEXITCODE
+          $expected = 'tests 358','pass 358','fail 0','cancelled 0','skipped 0','todo 0'
+          $number = 0
+          foreach ($entry in $tap) {
+            if ($entry -match '^not ok (\d+) ') {
+              $number = [int]$Matches[1]
+              Write-Host "::error::Failed Node test number $number"
+            }
+          }
+          foreach ($line in $expected) {
+            if (@($tap -ceq "# $line").Count -ne 1) { throw "Expected Node summary: $line. Inspect the suite locally." }
+          }
+          if ($status -ne 0) { throw 'Node tests failed.' }
+          Write-Host "Passed 358 Node tests in $($files.Count) files without skips."
+
+      - name: Check Linux memory counters on two synthetic children
+        if: runner.os == 'Linux' && !cancelled() && steps.prepare.outcome == 'success'
+        run: |
+          & $env:BENCH_NODE linux-smoke.mjs --run-disposable
+          if ($LASTEXITCODE) { throw 'Linux process sampling or cleanup failed.' }
+
+      - name: Run each synthetic PowerShell suite in a fresh process
+        if: runner.os == 'Windows' && !cancelled() && steps.prepare.outcome == 'success'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $suites = [ordered]@{
+            'windows.test.ps1' = '^PASS synthetic process identity,'
+            'windows-fast.test.ps1' = '^PASS synthetic steady and changing trials'
+            'diagnostic-test.ps1' = '^\d+ synthetic cases passed$'
+            'surface.test.ps1' = '^PASS \d+ synthetic screen checks$'
+            'surface-guard.test.ps1' = '^PASS \d+ controls, \d+ rejected records'
+          }
+          $found = @(Get-ChildItem -LiteralPath . -File -Filter '*test*.ps1' | ForEach-Object { $_.Name })
+          if (Compare-Object @($suites.Keys) $found) { throw 'Review the changed PowerShell test list.' }
+          $failed = @()
+          foreach ($suite in $suites.Keys) {
+            $lines = @(& pwsh -NoLogo -NoProfile -NonInteractive -File "./$suite" 2>&1)
+            if ($LASTEXITCODE -ne 0 -or !$lines.Count -or $lines[-1] -cnotmatch $suites[$suite]) {
+              $failed += $suite
+              Write-Host "::error::Failed synthetic suite $suite"
+            } else { Write-Host "Passed $suite" }
+          }
+          if ($failed.Count) { throw 'One or more synthetic PowerShell suites failed.' }
+
+      - name: Diagnose real-clock scheduling with fake process counters
+        if: runner.os == 'Windows' && success()
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $scriptPath = (Resolve-Path -LiteralPath ./windows.test.ps1).Path
+          $prefix = 'Infrastructure failure: the real-clock CLI missed its deadline. '
+          function Test-PureDeadlineOverrun($report) {
+            if ($report.complete -isnot [bool] -or !$report.complete -or
+                $report.eligible -isnot [bool] -or $report.eligible -or $null -ne $report.summary -or
+                $report.requestedIntervalMs -ne 100 -or $report.requestedDurationMs -ne 100 -or
+                $report.samples -isnot [array] -or $report.samples.Count -ne 1 -or
+                $report.failures -isnot [array] -or !$report.failures.Count) { return $false }
+            $sample = $report.samples[0]
+            if ($sample.processCount -ne 1 -or $sample.privateBytes -ne 100 -or
+                $sample.stableMembership -isnot [bool] -or !$sample.stableMembership -or
+                $sample.newProcesses -ne 0 -or $sample.departedProcesses -ne 0 -or
+                $sample.cpuMs -ne 0 -or $sample.elapsedMs -le 0) { return $false }
+            $scans = @($report.baseline, $sample.scan)
+            $indices = @()
+            foreach ($i in 0,1) {
+              $scan = $scans[$i]
+              if ($null -eq $scan.startMs -or $null -eq $scan.endMs -or $null -eq $scan.overrunMs -or
+                  $scan.startMs -lt 0 -or $scan.endMs -lt $scan.startMs) { return $false }
+              $late = [math]::Max(0.0, $scan.endMs - 100 * ($i + 1))
+              if ([math]::Abs($late - $scan.overrunMs) -gt 0.000001) { return $false }
+              if ($late -gt 0) { $indices += $i }
+            }
+            if ($sample.scan.startMs -lt $report.baseline.endMs -or
+                [math]::Abs($sample.scan.startMs - $report.baseline.startMs - $sample.elapsedMs) -gt 0.000001 -or
+                $indices.Count -ne $report.failures.Count) { return $false }
+            for ($i=0; $i -lt $indices.Count; $i++) {
+              $failure = $report.failures[$i]
+              if ($failure.category -cne 'overrun' -or $failure.index -ne $indices[$i]) { return $false }
+            }
+            return $true
+          }
+          try {
+            $lines = @(& $scriptPath -RealClock)
+          } catch {
+            $message = $_.Exception.Message
+            if ($_.InvocationInfo.ScriptName -ne $scriptPath -or
+                !$message.StartsWith($prefix, [StringComparison]::Ordinal)) { throw 'Unexpected real-clock exception.' }
+            $report = $message.Substring($prefix.Length) | ConvertFrom-Json
+            if (!(Test-PureDeadlineOverrun $report)) { throw 'Real-clock observation failed integrity checks.' }
+            Write-Host '::warning::Real-clock diagnostic inconclusive. The runner missed the synthetic 100 ms deadline.'
+            'Real-clock diagnostic inconclusive (100 ms overrun).' | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+            exit 0
+          }
+          if ($lines.Count -ne 1 -or $lines[0] -cne 'PASS real-clock CLI with synthetic counters') {
+            throw 'Unexpected real-clock diagnostic result.'
+          }
+          Write-Host 'Real-clock diagnostic passed.'
+          exit 0
