@@ -1,5 +1,6 @@
 param([Parameter(Mandatory)][ValidateSet('savrion','t3','orca')][string]$Product)
 $ErrorActionPreference='Stop'
+$ProgressPreference='SilentlyContinue'
 if(!$IsWindows -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
    $env:GITHUB_REPOSITORY -ne 'savrion-app/desktop-agent-bench' -or
    $env:GITHUB_EVENT_NAME -ne 'workflow_dispatch' -or $env:GITHUB_REF -ne 'refs/heads/main'){
@@ -53,6 +54,11 @@ try {
     $exe=$files[0].FullName
     if($Product -ne 'savrion' -and !(Test-Path -LiteralPath (Join-Path $dest 'resources/app.asar') -PathType Leaf)){throw 'payload'}
     $version=$files[0].VersionInfo.ProductVersion
+    foreach($field in 'ProductVersion','FileVersion'){
+        $number=$files[0].VersionInfo.$field
+        if($number -notmatch '^[0-9]{1,6}(\.[0-9]{1,6}){1,3}\z'){$number='unavailable'}
+        Write-Output "$field $number"
+    }
     if($version -notmatch ('^'+[regex]::Escape($row.tag.TrimStart('v'))+'($|[.+-])')){$state='version mismatch';throw 'version'}
     $state='unexpected auto-start'
     if(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq $exe}){throw 'already running'}
@@ -68,14 +74,14 @@ try {
     if($null -eq $first){$state='no root window';throw 'window'}
     Write-Output "First root window observed after $([math]::Round($first)) ms. Input readiness unknown."
     $state='settle'
-    Start-Sleep -Seconds 60
+    Start-Sleep -Seconds 150
     $app.Root.Refresh()
     if($app.Root.HasExited -or !$app.Root.MainWindowHandle){throw 'closed'}
     $state='sample'
     $trial=[SavrionTrial.Observer]::Observe($app.Source,60,1000)
     $app.Root.Refresh()
     if($app.Root.HasExited -or !$app.Root.MainWindowHandle){throw 'closed'}
-    $trial=$trial | Select-Object Processes,RequestedIntervals,IntervalMs,BaselineScanMs,Failure,FailureIndex,CpuPercentOneCore,MaxPrivateCommittedBytes,Eligible,@{n='Samples';e={@($_.Samples | Select-Object ElapsedMs,ScanMs,CpuMs,PrivateCommittedBytes)}}
+    $trial=$trial | Select-Object Processes,RequestedIntervals,IntervalMs,BaselineScanMs,Failure,FailureIndex,CpuPercentOneCore,MaxPrivateCommittedBytes,Eligible,@{n='Samples';e={,@($_.Samples | Select-Object ElapsedMs,ScanMs,CpuMs,PrivateCommittedBytes)}}
     $data=[ordered]@{product=$Product;version=$row.tag;os=[Environment]::OSVersion.Version.ToString();cores=[Environment]::ProcessorCount;firstRootWindowMs=$first;screenVerified=$false;comparable=$false;trial=$trial}
     Write-Output ('PILOT '+($data | ConvertTo-Json -Compress -Depth 6))
     if(!$trial.Eligible){throw 'invalid'}
