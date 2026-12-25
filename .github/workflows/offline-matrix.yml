@@ -77,7 +77,7 @@ jobs:
       - name: Run Node tests with synthetic and checked-in fixtures
         run: |
           $names = @(
-            'acp-deadline acp-processes acp-responder acp-stdio acp-transport checklist combine cpu-reader cpu-repeats'
+            'acp-deadline acp-processes acp-responder acp-stdio acp-transport checklist combine cpu-reader cpu-repeats cpu-resolution job-inventory provenance'
             'delays deltas downloads environment examples fixtures frames grid'
             'input-gate linux-audit linux-integrity linux linux-smoke log-reader mac-cadence macos matched-check matched mobile'
             'onboarding order package-version paired-binary parallel pilot-report poster precision preflight project record'
@@ -88,7 +88,7 @@ jobs:
           if (Compare-Object -CaseSensitive $files $found) { throw 'Review the changed Node test list.' }
           $tap = @(& $env:BENCH_NODE --test --test-concurrency=2 --test-reporter=tap @files 2>&1)
           $status = $LASTEXITCODE
-          $expected = 'tests 358','pass 358','fail 0','cancelled 0','skipped 0','todo 0'
+          $expected = 'tests 385','pass 385','fail 0','cancelled 0','skipped 0','todo 0'
           $number = 0
           foreach ($entry in $tap) {
             if ($entry -match '^not ok (\d+) ') {
@@ -100,7 +100,7 @@ jobs:
             if (@($tap -ceq "# $line").Count -ne 1) { throw "Expected Node summary: $line. Inspect the suite locally." }
           }
           if ($status -ne 0) { throw 'Node tests failed.' }
-          Write-Host "Passed 358 Node tests in $($files.Count) files without skips."
+          Write-Host "Passed 385 Node tests in $($files.Count) files without skips."
 
       - name: Check Linux memory counters on two synthetic children
         if: runner.os == 'Linux' && !cancelled() && steps.prepare.outcome == 'success'

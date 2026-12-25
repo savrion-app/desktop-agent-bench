@@ -1,5 +1,7 @@
 # Windows eligibility pilot
 
+Before interpreting results, [check for missing jobs](JOB-INVENTORY.md), [match records to the original runs](PROVENANCE.md) and [check CPU counter precision](CPU-RESOLUTION.md).
+
 ## What the pilot establishes
 
 The discovery option prints a SURFACE summary followed by a PANEL record. The latter reports only named yes/no hints for that product. For Savrion it checks for a new-chat editor and potentially conflicting controls. For T3 Code it looks for an optional setup button in a shared panel. For Orca it distinguishes possible chat controls from setup, workspace and search labels. The probes do not click, focus, type or publish control text. A positive hint cannot establish readiness. A negative hint can also mean the accessibility tree omitted a control.
