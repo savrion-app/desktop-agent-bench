@@ -10,6 +10,8 @@ In [the first trial](https://github.com/savrion-app/desktop-agent-bench/actions/
 
 In [the second trial](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51858342700), the pinned Orca installer produced an executable reporting product version 1.4.0.0 and file version 1.4.0. For that exact combination on this release, the next trial requires the packed manifest inside resources/app.asar to match [the upstream name and version](https://github.com/stablyai/orca/blob/v1.4.323/package.json) exactly. The installer digest, byte count and executable path checks still apply. The verifier reads the archive header and manifest without extracting or running package code.
 
-Use the PILOT line to inspect each run. Keep failed attempts. Neither a successful workflow nor valid counters demonstrate equivalent work. See [the comparison requirements](COMPARISON.md).
+The first two trials required fixed membership for the whole minute. The third uses JOBPILOT and [Windows job accounting](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_basic_accounting_information) for CPU including exited processes. Membership may change between scans. Each memory scan still requires the same membership at both ends. Brief memory spikes between scans may be missed. Do not mix the two protocols.
+
+Use the PILOT or JOBPILOT line to inspect each run. Keep failed attempts. Neither a successful workflow nor valid counters demonstrate equivalent work. See [the comparison requirements](COMPARISON.md).
 
 Run `node pilot-report.mjs observation.json` on a saved PILOT line. Exit 0 means complete counters, 2 means recorded failure, and 1 means invalid input. The report withholds metrics for failures.

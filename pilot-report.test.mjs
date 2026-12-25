@@ -24,6 +24,16 @@ function failed(n=3){
   Object.assign(t,{Eligible:false,Failure:'membership',FailureIndex:n+1,CpuPercentOneCore:null,MaxPrivateCommittedBytes:null})
   return x
 }
+test('job samples include starts and reject impossible roster growth',()=>{
+  const x=example()
+  x.accounting='job-v1'
+  for(const s of x.trial.Samples) Object.assign(s,{ActiveProcesses:3,NewProcesses:1})
+  const result=parsePilot('JOBPILOT '+JSON.stringify(x))
+  assert.equal(result.newProcesses,60)
+  assert.equal(result.comparable,false)
+  x.trial.Samples[1].ActiveProcesses=5
+  assert.throws(()=>pilotReport(x))
+})
 test('weighted CPU, count, elapsed time and median of even endpoints independently computed',()=>{
   const x=example(), raw=JSON.stringify(x), result=pilotReport(x)
   assert.deepEqual(result.metrics,{

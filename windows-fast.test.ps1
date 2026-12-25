@@ -3,6 +3,28 @@ $ErrorActionPreference = 'Stop'
 $src = Get-Content -Raw (Join-Path $PSScriptRoot 'windows-fast.cs')
 $fixture = @'
 namespace SavrionTrial {
+    public sealed class ChangingSource : ISource {
+        int checks;
+        public uint Root { get { return 11; } }
+        public long RootBirth { get { return 10; } }
+        public void Dispose() {}
+        public string Fault;
+        public Roster Members() {
+            int step=checks++ / 2;
+            uint ever=(uint)(2+step);
+            if (Fault=="race" && checks==4) ever++;
+            if (Fault=="rollback" && step==2) ever=2;
+            if (Fault=="missing-start" && step==2) ever=3;
+            var ids = step==1 ? new uint[]{11} : new uint[]{11,12};
+            long cpu = Fault=="cpu" && step==2 ? 0 : 500+step*2000000;
+            return new Roster(ever,ids) { JobTicks=cpu };
+        }
+        public Member Read(uint id) { return new Member(id==11?10:9,0,500); }
+        public static Result Trial(string fault) {
+            double now=0;
+            return Observer.RunJob(new ChangingSource {Fault=fault},2,1000,()=>now,ms=>now+=ms);
+        }
+    }
     public sealed class FakeSource : ISource {
         int checks;
         public double Now;
@@ -42,6 +64,13 @@ namespace SavrionTrial {
 '@
 if (!('SavrionTrial.FakeSource' -as [type])) { Add-Type -TypeDefinition ($src + [Environment]::NewLine + $fixture) }
 $ok = [SavrionTrial.FakeSource]::Trial('')
+$job = [SavrionTrial.ChangingSource]::Trial('')
+if (!$job.Eligible -or $job.CpuPercentOneCore -ne 20 -or $job.Samples[0].PrivateCommittedBytes -ne 500 -or
+    $job.MaxPrivateCommittedBytes -ne 1000 -or $job.Samples[1].NewProcesses -ne 1) {throw 'Job accounting failed'}
+foreach ($fault in 'race','rollback','cpu','missing-start'){
+    $bad=[SavrionTrial.ChangingSource]::Trial($fault)
+    if ($bad.Eligible -or $null -ne $bad.CpuPercentOneCore -or $null -ne $bad.MaxPrivateCommittedBytes){throw $fault}
+}
 if (!$ok.Eligible -or $ok.Processes -ne 2 -or $ok.Samples.Count -ne 2 -or
     $ok.MaxPrivateCommittedBytes -ne 5000000200 -or $ok.CpuPercentOneCore -ne 10 -or
     $ok.Samples[0].ElapsedMs -ne 1100 -or $ok.Samples[1].ElapsedMs -ne 900 -or
@@ -67,4 +96,4 @@ foreach ($key in $cases.Keys) {
         throw "Expected sanitized rejection for $key"
     }
 }
-'PASS synthetic steady trial and 10 failure cases. Windows calls were not executed.'
+'PASS synthetic steady and changing trials and 14 failure cases. Windows calls were not executed.'

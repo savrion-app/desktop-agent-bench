@@ -18,7 +18,8 @@ const metric = n=>Number.isFinite(n) && n>=0
 const epsilonMs = 1e-7
 
 export function pilotReport(input) {
-  fields(input,'product version os cores firstRootWindowMs screenVerified comparable trial')
+  const job=input?.accounting==='job-v1'
+  fields(input,'product version os cores firstRootWindowMs screenVerified comparable trial'+(job?' accounting':''))
   const {product,version,os,cores,firstRootWindowMs,trial:t}=input
   valid(versions.has(product) && versions.get(product)===version)
   valid(typeof os==='string' && /^\d{1,5}\.\d{1,5}\.\d{1,5}(?:\.\d{1,5})?$/.test(os))
@@ -41,8 +42,15 @@ export function pilotReport(input) {
   // logged. Intersect all feasible offsets, including the baseline scan.
   let lo=0, hi=period-t.BaselineScanMs, elapsed=0, cpu=0, scan=t.BaselineScanMs
   const memory=[]
+  let active=t.Processes, starts=0
   for(const [i,s] of samples.entries()) {
-    fields(s,'ElapsedMs ScanMs CpuMs PrivateCommittedBytes')
+    fields(s,'ElapsedMs ScanMs CpuMs PrivateCommittedBytes'+(job?' ActiveProcesses NewProcesses':''))
+    if(job){
+      valid(count(s.NewProcesses) && count(s.ActiveProcesses) && s.ActiveProcesses>0 &&
+        s.ActiveProcesses<=active+s.NewProcesses)
+      active=s.ActiveProcesses
+      starts+=s.NewProcesses
+    }
     valid(metric(s.ElapsedMs) && s.ElapsedMs>0 && metric(s.ScanMs) && s.ScanMs<=period)
     valid(metric(s.CpuMs) && Number.isSafeInteger(s.PrivateCommittedBytes) && s.PrivateCommittedBytes>=0)
     elapsed+=s.ElapsedMs
@@ -71,6 +79,7 @@ export function pilotReport(input) {
   }
   return {
     product,version,os,cores,firstRootWindowMs,screenVerified:false,comparable:false,
+    ...(job?{accounting:'job-v1',newProcesses:starts,finalSampleProcesses:active}:{}),
     limitation:'The root window does not establish input readiness. Machine CPU uses the reported processor count. Pilot only.',
     requestedIntervals:requested, intervalMs:period, observedIntervals:samples.length, processes:t.Processes,
     complete,failure:t.Failure,failureIndex:t.FailureIndex,metrics,
@@ -80,7 +89,10 @@ export function pilotReport(input) {
 export function parsePilot(raw) {
   try {
     const body=raw.replace(/^\uFEFF/,'').trim()
-    return pilotReport(parseInput(body.startsWith('PILOT ')?body.slice(6):body))
+    const data=parseInput(body.replace(/^(?:JOB)?PILOT /,''))
+    if(body.startsWith('JOBPILOT ')) valid(data.accounting==='job-v1')
+    if(body.startsWith('PILOT ')) valid(!Object.hasOwn(data,'accounting'))
+    return pilotReport(data)
   } catch { throw new TypeError('Invalid pilot observation') }
 }
 

@@ -13,6 +13,7 @@ namespace SavrionTrial {
         public Member(long born, long cpu, long bytes) { Born = born; Cpu = cpu; Bytes = bytes; }
     }
     public sealed class Roster {
+        public long JobTicks = -1;
         public uint Ever;
         public uint[] Ids;
         public Roster(uint ever, uint[] ids) { Ever = ever; Ids = ids; }
@@ -65,7 +66,9 @@ namespace SavrionTrial {
                 throw new InvalidOperationException();
             var ids = new uint[active];
             for (int i = 0; i < ids.Length; i++) ids[i] = checked((uint)BitConverter.ToUInt64(list, 8 + i * 8));
-            return new Roster(BitConverter.ToUInt32(accounting, 36), ids);
+            return new Roster(BitConverter.ToUInt32(accounting, 36), ids) {
+                JobTicks=checked(BitConverter.ToInt64(accounting,0)+BitConverter.ToInt64(accounting,8))
+            };
         }
         public Member Read(uint id) {
             SafeProcessHandle owned;
@@ -108,6 +111,8 @@ namespace SavrionTrial {
     }
 
     public sealed class Interval {
+        public int ActiveProcesses;
+        public uint NewProcesses;
         public double ElapsedMs, ScanMs, CpuMs;
         public long PrivateCommittedBytes;
     }
@@ -136,6 +141,16 @@ namespace SavrionTrial {
             return Run(source, count, delay, () => watch.Elapsed.TotalMilliseconds, ms => Thread.Sleep(ms));
         }
         public static Result Run(ISource source, int count, int delay, Func<double> now, Action<int> sleep) {
+            return Measure(source,count,delay,now,sleep,false);
+        }
+        public static Result ObserveJob(JobSource source,int count,int delay) {
+            var watch=Stopwatch.StartNew();
+            return RunJob(source,count,delay,()=>watch.Elapsed.TotalMilliseconds,ms=>Thread.Sleep(ms));
+        }
+        public static Result RunJob(ISource source,int count,int delay,Func<double> now,Action<int> sleep) {
+            return Measure(source,count,delay,now,sleep,true);
+        }
+        static Result Measure(ISource source,int count,int delay,Func<double> now,Action<int> sleep,bool job) {
             var report = new Result { RequestedIntervals = count, IntervalMs = delay };
             int i = 0;
             try {
@@ -151,22 +166,35 @@ namespace SavrionTrial {
                     double start = now() - origin;
                     var roster = source.Members();
                     first = first ?? roster;
-                    Validate(roster, first, source.Root);
+                    Validate(roster, job ? roster : first, source.Root);
                     report.Processes = first.Ids.Length;
                     long ticks = 0, bytes = 0;
+                    uint added=0;
+                    if(job) {
+                        if(roster.JobTicks<0 || roster.JobTicks<first.JobTicks || roster.Ever<first.Ever)
+                            throw new Invalid("counters");
+                        ticks=roster.JobTicks-first.JobTicks;
+                        added=roster.Ever-first.Ever;
+                        var incoming=new HashSet<uint>(roster.Ids);
+                        incoming.ExceptWith(first.Ids);
+                        if(incoming.Count>added) throw new Invalid("membership");
+                        first=roster;
+                    }
                     foreach (uint id in roster.Ids) {
                         Member p = source.Read(id);
                         if (p.Born <= 0 || p.Cpu < 0 || p.Bytes < 0) throw new Invalid("counters");
                         if ((id == source.Root && source.RootBirth != p.Born) ||
-                            (i > 0 && p.Born != previous[id].Born)) throw new Invalid("identity");
-                        if (i > 0) {
+                            (previous.ContainsKey(id) && p.Born != previous[id].Born)) throw new Invalid("identity");
+                        if (!job && i > 0) {
                             if (p.Cpu < previous[id].Cpu) throw new Invalid("counters");
                             ticks = checked(ticks + p.Cpu - previous[id].Cpu);
                         }
                         bytes = checked(bytes + p.Bytes);
                         previous[id] = p;
                     }
-                    Validate(source.Members(), first, source.Root);
+                    var endRoster=source.Members();
+                    Validate(endRoster, first, source.Root);
+                    if(job && endRoster.JobTicks<roster.JobTicks) throw new Invalid("counters");
                     double end = now() - origin;
                     if (!(end >= start && start >= due && end <= due + delay)) throw new Invalid("timing");
                     if (i == 0) report.BaselineScanMs = end - start;
@@ -174,6 +202,7 @@ namespace SavrionTrial {
                         double duration = start - last;
                         if (!(duration > 0)) throw new Invalid("timing");
                         report.Samples.Add(new Interval { ElapsedMs = duration, ScanMs = end - start,
+                            ActiveProcesses=roster.Ids.Length,NewProcesses=added,
                             CpuMs = ticks / 10000.0, PrivateCommittedBytes = bytes });
                         cpu += ticks / 10000.0;
                         elapsed += duration;

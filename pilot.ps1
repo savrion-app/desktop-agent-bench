@@ -83,12 +83,13 @@ try {
     $app.Root.Refresh()
     if($app.Root.HasExited -or !$app.Root.MainWindowHandle){throw 'closed'}
     $state='sample'
-    $trial=[SavrionTrial.Observer]::Observe($app.Source,60,1000)
+    $trial=[SavrionTrial.Observer]::ObserveJob($app.Source,60,1000)
     $app.Root.Refresh()
     if($app.Root.HasExited -or !$app.Root.MainWindowHandle){throw 'closed'}
-    $trial=$trial | Select-Object Processes,RequestedIntervals,IntervalMs,BaselineScanMs,Failure,FailureIndex,CpuPercentOneCore,MaxPrivateCommittedBytes,Eligible,@{n='Samples';e={,@($_.Samples | Select-Object ElapsedMs,ScanMs,CpuMs,PrivateCommittedBytes)}}
+    $trial=$trial | Select-Object Processes,RequestedIntervals,IntervalMs,BaselineScanMs,Failure,FailureIndex,CpuPercentOneCore,MaxPrivateCommittedBytes,Eligible,@{n='Samples';e={,@($_.Samples | Select-Object ElapsedMs,ScanMs,CpuMs,PrivateCommittedBytes,ActiveProcesses,NewProcesses)}}
     $data=[ordered]@{product=$Product;version=$row.tag;os=[Environment]::OSVersion.Version.ToString();cores=[Environment]::ProcessorCount;firstRootWindowMs=$first;screenVerified=$false;comparable=$false;trial=$trial}
-    Write-Output ('PILOT '+($data | ConvertTo-Json -Compress -Depth 6))
+    $data.accounting='job-v1'
+    Write-Output ('JOBPILOT '+($data | ConvertTo-Json -Compress -Depth 6))
     if(!$trial.Eligible){throw 'invalid'}
 } catch {
     Write-Output "Pilot incomplete at $state. Withhold comparison."
