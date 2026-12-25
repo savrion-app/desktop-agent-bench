@@ -1,0 +1,42 @@
+name: Mac geometry and ADEMark build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  display:
+    if: github.repository == 'savrion-app/desktop-agent-bench' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Test temporary desktop geometry and restore
+        env:
+          BENCH_DISPOSABLE_DISPLAY: public-hosted-opt-in
+        run: |
+          swiftc -parse-as-library DisplayCheck.swift -o "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check"
+  native:
+    if: github.repository == 'savrion-app/desktop-agent-bench' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: macos-26
+    permissions: {}
+    timeout-minutes: 10
+    steps:
+      - name: Compile pinned upstream helper without running it
+        run: |
+          set -euo pipefail
+          pin=eb03592b4bd622a1a50d0f75c0cb9a7fd17ea2e6
+          cd "$(mktemp -d "$RUNNER_TEMP/ade-native.XXXXXXXX")"
+          git init -q
+          git fetch --quiet --depth=1 https://github.com/zqkra/ademark.git "$pin"
+          test "$(git rev-parse FETCH_HEAD)" = "$pin"
+          git checkout -q --detach FETCH_HEAD
+          test "$(uname -m)" = arm64
+          swift --version
+          bash bench/native/build.sh
+          test -x bench/native/bin/ademark-native
+          test -s bench/native/bin/sources.sha256
+          codesign --verify --strict bench/native/bin/ademark-native
+          lipo -verify_arch arm64 bench/native/bin/ademark-native
