@@ -59,7 +59,12 @@ try {
         if($number -notmatch '^[0-9]{1,6}(\.[0-9]{1,6}){1,3}\z'){$number='unavailable'}
         Write-Output "$field $number"
     }
-    if($version -notmatch ('^'+[regex]::Escape($row.tag.TrimStart('v'))+'($|[.+-])')){$state='version mismatch';throw 'version'}
+    if($Product -eq 'orca' -and $row.tag -ceq 'v1.4.323' -and
+        $version -ceq '1.4.0.0' -and $files[0].VersionInfo.FileVersion -ceq '1.4.0'){
+        $state='packaged version'
+        & node ./package-version.mjs (Join-Path $dest 'resources/app.asar')
+        if($LASTEXITCODE -ne 0){throw 'package'}
+    } elseif($version -notmatch ('^'+[regex]::Escape($row.tag.TrimStart('v'))+'($|[.+-])')){$state='version mismatch';throw 'version'}
     $state='unexpected auto-start'
     if(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq $exe}){throw 'already running'}
     $state='launch'

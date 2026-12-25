@@ -51,6 +51,12 @@ Use `node save.mjs NEW_FILE COMMAND ARGUMENTS` to preserve UTF-8 bytes. Supporte
 
 ## Running a study
 
+* [Switch chats and check unsent drafts](SWITCHING.md) with 5 or 5,000 chats.
+* [Measure frame pacing](FRAMES.md) during a fixed interaction, keeping rendering callbacks separate from displayed frames.
+* [Account for tokens and cost](TOKENS.md) including retries and failed tasks.
+
+These are study tools and protocols. They do not establish scores for any app.
+
 [Replay one or five simultaneous replies](PARALLEL.md) to check message order and attribution without using an AI account.
 
 Start with the [worked study](STUDY.md) to check that the original plan, observed setup and timing log agree. For launch measurements use the [startup audit](GRID.md).
