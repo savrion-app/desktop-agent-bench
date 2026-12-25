@@ -55,6 +55,8 @@ The manual [offline test workflow](.github/workflows/offline-matrix.yml) exercis
 
 Use Node 24.11 or later in the Node 24 series for these offline checks. The [first-character checker](INPUT-GATE.md) tests whether the evidence shows a draft was typed, kept and restored. The [matched history generator](MATCHED.md) keeps the target chats at the same positions across 5 and 5,000 chats. [Check both traces](MATCHED-CHECK.md) before comparing switch times. Synthetic examples give no app scores.
 
+[Run five overlapping workers](ACP-FIVE.md) and [sample their memory on Linux](LINUX-FIVE.md). Each worker streams 100 scripted fragments. These measurements cover the synthetic workers only.
+
 Run `node acp-demo.mjs` to check a [scripted agent stream](ACP.md) without a provider account. [Five sessions](ACP-STDIO.md) exercise interleaving, cancellation and restart. The [stalled reader test](ACP-DEADLINE.md) checks child cleanup when a pipe stops draining. These checks cover the benchmark's transport. They do not measure app rendering or real agent speed.
 
 For Windows runs, [summarize the first window](WINDOW-SUMMARY.md) separately from typing readiness. Inspect [repeated CPU diagnostics](CPU-REPEATS.md) for a single app under the same conditions. Verify the app, screen and runner from the original jobs before interpreting any ranges.
