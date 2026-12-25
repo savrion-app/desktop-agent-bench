@@ -19,11 +19,15 @@ function fixture({mode='',mutate=()=>{}}={}) {
       child.signalCode=signal
       child.emit('close',code,signal)
     }
-    child.disconnect=()=>{
+    // Parent-side disconnect can lose close accounting even when a worker exits.
+    child.disconnect=()=>{ child.connected=false; child.exitCode=0; child.localClose=true }
+    child.send=message=>{
+      assert.equal(message,'stop')
+      child.stopRequested=true
       child.connected=false
       if (mode==='hung' && child.pid===202) return
       if (mode==='lost') return
-      close(mode==='unclean'?1:0)
+      queueMicrotask(()=>close(mode==='unclean'?1:0))
     }
     child.kill=signal=>{
       kills.push([child.pid,signal])
@@ -60,6 +64,7 @@ function fixture({mode='',mutate=()=>{}}={}) {
   const deps={
     root:200,platform:'linux',io,start,
     async limit(promise,deadline) {
+      if (members.some(m=>m.localClose)) throw Error('local disconnect')
       if ((mode==='timeout' && deadline===5000) || (mode==='hung' && !kills.length) && deadline===2000 ||
           mode==='lost' && deadline===2000) throw Error('PRIVATE')
       return promise
@@ -67,7 +72,7 @@ function fixture({mode='',mutate=()=>{}}={}) {
     async sample(args,opts) {
       if (mode==='throw') throw Error('/PRIVATE')
       captured=await observe(args,{...opts,now:()=>ms,sleep:async delay=>{ms+=delay}})
-      if (mode==='early') members[0].disconnect()
+      if (mode==='early') { members[0].connected=false; members[0].emit('close',0,null) }
       mutate(captured)
       return captured
     }
@@ -84,6 +89,7 @@ test('real sampler over three fake processes verifies totals, identity and confi
     Array(3).fill([3,1536,768]))
   assert.equal(f.reads.filter(p=>p.endsWith('/smaps_rollup')).length,9)
   assert.deepEqual(f.kills,[])
+  assert.ok(f.members.every(child=>child.stopRequested))
 })
 test('no invocation without explicit opt-in, no PID or custom program arguments',async()=>{
   const f=fixture()

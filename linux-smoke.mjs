@@ -6,7 +6,8 @@ import {observe} from './linux.mjs'
 
 const worker = `
   const block = Buffer.alloc(2 * 1024 * 1024, 17)
-  process.on('disconnect', () => process.exit(block[0] === 17 ? 0 : 2))
+  process.once('message', message => process.exit(message === 'stop' && block[0] === 17 ? 0 : 2))
+  process.once('disconnect', () => process.exit(4))
   setTimeout(() => process.exit(3), 15000)
   process.send('ready')
 `
@@ -49,7 +50,8 @@ function track(child) {
 async function teardown(children,limit) {
   const done=Promise.all(children.map(s=>s.done))
   for (const s of children) {
-    try { if (!s.closed && s.child.connected) s.child.disconnect() }
+    // Keep parent IPC open until worker exit. Peer EOF contributes to Node's close accounting.
+    try { if (!s.closed && s.child.connected) s.child.send('stop') }
     catch { s.failed=true }
   }
   try {

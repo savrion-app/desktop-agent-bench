@@ -2,6 +2,11 @@ name: Offline kit tests across platforms
 
 on:
   workflow_dispatch:
+    inputs:
+      hidden:
+        description: Check a hidden synthetic AppKit text field on the Mac
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -102,6 +107,19 @@ jobs:
         run: |
           & $env:BENCH_NODE linux-smoke.mjs --run-disposable
           if ($LASTEXITCODE) { throw 'Linux process sampling or cleanup failed.' }
+
+      - name: Verify local editing inside a hidden synthetic Mac window
+        if: runner.os == 'macOS' && inputs.hidden && !cancelled() && steps.prepare.outcome == 'success'
+        timeout-minutes: 3
+        shell: bash
+        env:
+          DAB_HIDDEN_SMOKE: approved
+        run: |
+          set -eu
+          umask 077
+          scratch="$(mktemp -d "$RUNNER_TEMP/hidden.XXXXXXXX")"
+          /usr/bin/xcrun swiftc -parse-as-library -O -framework AppKit OfflineHidden.swift -o "$scratch/check"
+          "$scratch/check"
 
       - name: Run each synthetic PowerShell suite in a fresh process
         if: runner.os == 'Windows' && !cancelled() && steps.prepare.outcome == 'success'
