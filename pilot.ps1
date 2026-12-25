@@ -68,7 +68,7 @@ try {
     $state='unexpected auto-start'
     if(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq $exe}){throw 'already running'}
     $state='launch'
-    $app=[SavrionTrial.Launch]::new($exe)
+    $app=[SavrionTrial.Launch]::new($exe,($Discovery -and $Product -eq 'savrion'),($Discovery -and $Product -ne 'savrion'))
     $first=$null
     while($app.Clock.ElapsedMilliseconds -lt 30000){
         $app.Root.Refresh()

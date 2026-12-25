@@ -1,5 +1,9 @@
 # Windows eligibility pilot
 
+The [first accessibility probe](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51859871972) found no visible document or editable field for any app. The revised discovery mode requests renderer accessibility at launch through WebView2 or Electron and samples the raw tree twice, three seconds apart. Do not use any launch times from discovery as performance results. The default sampling mode passes neither option.
+
+The report includes CPU time in intervals with process starts, the number of such intervals, the largest interval CPU time and the number with no recorded ticks. These are aggregate observations. They cannot attribute CPU use to a particular process. Zero ticks may reflect limited counter precision.
+
 Select discovery in the manual workflow to run a separate read-only accessibility probe 30 seconds after the first window. It reports counts and fixed categories for visible controls in that window. A sign-in link may be optional. A candidate is a focusable edit with a matching label. Neither result proves the screen state or typing readiness. The probe sends no input and saves no labels or pictures. Because UI Automation can change app behavior, discovery skips resource measurements.
 
 Manual workflow for the public repository. One fresh standard Windows runner per pinned setup file. The installer must match both the release byte count and the fixed SHA-256 digest in pilot.json. The script installs into a new temporary directory and starts only the expected executable in an isolated job. No sign-in or prompt is supplied. The runners have internet access and applications may perform first-run network activity.

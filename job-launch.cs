@@ -46,7 +46,7 @@ namespace SavrionTrial {
             if (!ok) throw new Win32Exception(Marshal.GetLastWin32Error(), "Isolated Windows launch failed.");
         }
 
-        static string EnvironmentBlock() {
+        static string EnvironmentBlock(bool webViewDiscovery) {
             var vars = new SortedDictionary<string,string>(StringComparer.OrdinalIgnoreCase);
             foreach (var key in new[] { "SystemRoot", "windir", "SystemDrive", "TEMP", "TMP", "USERPROFILE",
                 "LOCALAPPDATA", "APPDATA", "ProgramData", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432",
@@ -57,11 +57,14 @@ namespace SavrionTrial {
             }
             vars["PATH"] = Environment.SystemDirectory + ";" + Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             vars["ComSpec"] = Path.Combine(Environment.SystemDirectory,"cmd.exe");
+            if(webViewDiscovery) vars["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"]="--force-renderer-accessibility";
             var block = new StringBuilder();
             foreach (var pair in vars) block.Append(pair.Key).Append('=').Append(pair.Value).Append('\0');
             return block.ToString(); // StringToHGlobalUni adds the second NUL.
         }
-        public Launch(string absoluteExe) {
+        public Launch(string absoluteExe) : this(absoluteExe,false,false) {}
+        public Launch(string absoluteExe,bool webViewDiscovery,bool electronDiscovery) {
+            if(webViewDiscovery && electronDiscovery) throw new ArgumentException();
             if (!OperatingSystem.IsWindows() || IntPtr.Size != 8 || String.IsNullOrWhiteSpace(absoluteExe) ||
                 !Path.IsPathFullyQualified(absoluteExe) || absoluteExe.Length < 4 || absoluteExe[1] != ':' ||
                 absoluteExe.IndexOfAny(new[]{'"','\0'}) >= 0 ||
@@ -69,6 +72,7 @@ namespace SavrionTrial {
                 throw new ArgumentException("Expected a local absolute Windows executable.");
             var exe = Path.GetFullPath(absoluteExe);
             var command = new StringBuilder("\"" + exe + "\"");
+            if(electronDiscovery) command.Append(" --force-renderer-accessibility");
             var cwd = Path.GetDirectoryName(exe);
             var zero = IntPtr.Zero;
             IntPtr list = zero, bytes = zero, values = zero, env = zero;
@@ -97,7 +101,7 @@ namespace SavrionTrial {
                 Require(UpdateProcThreadAttribute(list,0,(IntPtr)0x20002,values+IntPtr.Size,(IntPtr)IntPtr.Size,zero,zero));
                 var startup = new Startup { Size=(uint)Marshal.SizeOf<Startup>(), Attributes=list, Flags=0x100,
                     Input=sink.DangerousGetHandle(), Output=sink.DangerousGetHandle(), Error=sink.DangerousGetHandle() };
-                env = Marshal.StringToHGlobalUni(EnvironmentBlock());
+                env = Marshal.StringToHGlobalUni(EnvironmentBlock(webViewDiscovery));
                 // No console. GUI visibility remains under the application’s control.
                 Clock.Start();
                 Require(CreateProcessW(exe,command,zero,zero,true,0x08000000|0x80000|0x400|4,env,cwd,ref startup,out child));

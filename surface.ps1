@@ -30,7 +30,10 @@ try {
     Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
     $root=[Windows.Automation.AutomationElement]::FromHandle([IntPtr]$Window)
     if($root.Current.ProcessId -ne $Owner){throw 'window'}
-    $nodes=$root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Automation]::ControlViewCondition)
+    $scope=[Windows.Automation.TreeScope]::Descendants
+    $first=$root.FindAll($scope,[Windows.Automation.Condition]::TrueCondition).Count
+    Start-Sleep -Seconds 3
+    $nodes=$root.FindAll($scope,[Windows.Automation.Condition]::TrueCondition)
     if($nodes.Count -gt 4000){throw 'limit'}
     $items=@(foreach($node in $nodes){
         $c=$node.Current
@@ -41,5 +44,10 @@ try {
         [pscustomobject]@{Kind=$kind;Label=$label;Password=$private;Focusable=$c.IsKeyboardFocusable;Enabled=$c.IsEnabled;Hidden=$false}
     })
     if($root.Current.ProcessId -ne $Owner){throw 'window'}
-    Get-SurfaceSummary -Items $items | ConvertTo-Json -Compress
+    $summary=Get-SurfaceSummary -Items $items
+    $summary.firstRawCount=$first
+    $summary.secondRawCount=$nodes.Count
+    $summary.buttons=@($items|Where-Object Kind -eq 'Button').Count
+    $summary.texts=@($items|Where-Object Kind -eq 'Text').Count
+    $summary | ConvertTo-Json -Compress
 }catch{exit 1}

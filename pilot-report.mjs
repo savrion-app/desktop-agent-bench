@@ -79,7 +79,13 @@ export function pilotReport(input) {
   }
   return {
     product,version,os,cores,firstRootWindowMs,screenVerified:false,comparable:false,
-    ...(job?{accounting:'job-v1',newProcesses:starts,finalSampleProcesses:active}:{}),
+    ...(job?{accounting:'job-v1',newProcesses:starts,finalSampleProcesses:active,
+      activity:complete?{
+        intervalsWithStarts:samples.filter(s=>s.NewProcesses>0).length,
+        cpuMsInStartIntervals:samples.reduce((sum,s)=>sum+(s.NewProcesses?s.CpuMs:0),0),
+        zeroTickIntervals:samples.filter(s=>s.CpuMs===0).length,
+        peakIntervalCpuMs:Math.max(...samples.map(s=>s.CpuMs)),
+      }:null}:{}),
     limitation:'The root window does not establish input readiness. Machine CPU uses the reported processor count. Pilot only.',
     requestedIntervals:requested, intervalMs:period, observedIntervals:samples.length, processes:t.Processes,
     complete,failure:t.Failure,failureIndex:t.FailureIndex,metrics,

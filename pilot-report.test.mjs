@@ -34,6 +34,20 @@ test('job samples include starts and reject impossible roster growth',()=>{
   x.trial.Samples[1].ActiveProcesses=5
   assert.throws(()=>pilotReport(x))
 })
+test('CPU and starts are co-occurrences, including zero and incomplete cases',()=>{
+  const x=example()
+  x.accounting='job-v1'
+  for(const [i,s] of x.trial.Samples.entries())
+    Object.assign(s,{ActiveProcesses:3,NewProcesses:i===0?2:0})
+  const d=pilotReport(x).activity
+  assert.deepEqual(d,{intervalsWithStarts:1,cpuMsInStartIntervals:2000,zeroTickIntervals:0,peakIntervalCpuMs:2000})
+  for(const s of x.trial.Samples)s.CpuMs=0
+  x.trial.CpuPercentOneCore=0
+  assert.equal(pilotReport(x).activity.zeroTickIntervals,60)
+  Object.assign(x.trial,{Failure:'read',FailureIndex:60,Eligible:false,MaxPrivateCommittedBytes:null,CpuPercentOneCore:null})
+  x.trial.Samples.pop()
+  assert.equal(pilotReport(x).activity,null)
+})
 test('weighted CPU, count, elapsed time and median of even endpoints independently computed',()=>{
   const x=example(), raw=JSON.stringify(x), result=pilotReport(x)
   assert.deepEqual(result.metrics,{
