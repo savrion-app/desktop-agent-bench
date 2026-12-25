@@ -177,3 +177,56 @@ test('rejects reparented children and malformed paths before memory reads', asyn
   assert.deepEqual(samples[0].failures.map(f => f.stage), ['children', 'parent'])
   assert.ok(!paths.some(p => p.includes('private') || p === '/proc/40/smaps_rollup'))
 })
+
+test('rejects repeated required rollup keys before exposing either metric', async () => {
+  for (const key of ['Pss', 'Private_Clean', 'Private_Dirty']) {
+    const same = { Pss: 42, Private_Clean: 3, Private_Dirty: 20 }[key]
+    for (const duplicate of [key + ': ' + same + ' kB', key + ': 7 kB', key + ': invalid PRIVATE', '  ' + key + ': 7 kB', key + ' : 7 kB']) {
+      for (const publish of [false, true]) {
+        const { run, files } = fixture()
+        const path = '/proc/30/smaps_rollup'
+        const original = files.get(path)
+        files.set(path, publish ? original + duplicate + '\n' : duplicate + '\n' + original)
+        const result = await run('--samples', '2', '--ticks-per-second', '100', ...(publish ? ['--public'] : []))
+        assert.equal(result.summary.complete, false)
+        assert.equal(result.summary.cpuPercentOneCore, null)
+        assert.doesNotMatch(JSON.stringify(result), /PRIVATE|smaps_rollup\//)
+        for (const s of result.samples) {
+          assert.equal(s.failures.length, 1)
+          assert.equal(s.failures[0].stage, 'smaps_rollup')
+          assert.equal(s.treePssKiB, null)
+          assert.equal(s.treePrivateResidentKiB, null)
+          if (publish) assert.equal('processes' in s, false)
+          else {
+            assert.equal(s.processes[0].pssKiB, null)
+            assert.equal(s.processes[0].privateResidentKiB, null)
+          }
+        }
+      }
+    }
+  }
+})
+
+test('accepts distinct rollup fields in any order and ignores similarly named counters', async () => {
+  const { run, files } = fixture()
+  files.set('/proc/30/smaps_rollup', [
+    'Pss_Dirty: 3 kB', 'Private_Dirty:\t0 kB', 'SwapPss: 400 kB', 'Private_Hugetlb: 1024 kB',
+    'Pss_Anon: 100 kB', 'Pss:  12 kB', 'Private_Clean: 8 kB'
+  ].join('\n'))
+  const result = await run('--samples', '1')
+  assert.equal(result.summary.complete, true)
+  assert.equal(result.samples[0].treePssKiB, 12)
+  assert.equal(result.samples[0].treePrivateResidentKiB, 8)
+})
+
+test('partial or overflowing private metrics withhold both process readings', async () => {
+  for (const dirty of ['', 'Private_Dirty: 0 MB', 'Private_Dirty: 9007199254740991 kB']) {
+    const { run, files } = fixture()
+    files.set('/proc/30/smaps_rollup', 'Pss: 12 kB\nPrivate_Clean: 8 kB\n' + dirty)
+    const result = await run('--samples', '1')
+    assert.equal(result.summary.complete, false)
+    const [p] = result.samples[0].processes
+    assert.equal(p.pssKiB, null)
+    assert.equal(p.privateResidentKiB, null)
+  }
+})

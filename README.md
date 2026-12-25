@@ -53,7 +53,11 @@ Use `node save.mjs NEW_FILE COMMAND ARGUMENTS` to preserve UTF-8 bytes. Supporte
 
 Use Node 24.11 or later in the Node 24 series for these offline checks. The [first-character checker](INPUT-GATE.md) tests whether the evidence shows a draft was typed, kept and restored. The [matched history generator](MATCHED.md) keeps the target chats at the same positions across 5 and 5,000 chats. [Check both traces](MATCHED-CHECK.md) before comparing switch times. Synthetic examples give no app scores.
 
-The manual Mac display preflight lists available screen modes and checks the Swift process's current permissions. It does not grant permissions, open apps or qualify a machine for ADEMark.
+Run `node acp-demo.mjs` to check a [scripted agent stream](ACP.md) without a provider account. [Five sessions](ACP-STDIO.md) exercise interleaving, cancellation and restart. The [stalled reader test](ACP-DEADLINE.md) checks child cleanup when a pipe stops draining. These checks cover the benchmark's transport. They do not measure app rendering or real agent speed.
+
+For Windows runs, [summarize the first window](WINDOW-SUMMARY.md) separately from typing readiness. Inspect [repeated CPU diagnostics](CPU-REPEATS.md) for a single app under the same conditions. Verify the app, screen and runner from the original jobs before interpreting any ranges.
+
+The manual Mac display preflight lists available screen modes and checks the Swift process's current permissions. The separate geometry workflow tests a temporary mode on a disposable runner and restores it. Its other job compiles ADEMark's pinned native helper. Neither workflow signs in or qualifies a machine for ADEMark.
 
 Read [what the memory counters mean](MEMORY.md) before comparing operating systems.
 
@@ -98,6 +102,8 @@ node linux.mjs 1234 --samples 61 --interval-ms 1000 --ticks-per-second "$(getcon
 ```
 
 Replace 1234 with the test PID. Omit --public only for private troubleshooting. Raw output contains process identifiers. Use host CLK_TCK and real elapsed time for CPU tick deltas, matching both PID and start ticks. Do not use partial samples or compare Linux proportional resident memory to Windows private bytes. Validate on a real Linux machine before relying on this observer.
+
+The sampler requires one valid Pss, Private_Clean and Private_Dirty line per smaps_rollup. Invalid or repeated fields withhold both process readings and both tree totals for that scan. Keep scanMs with sampled maxima. A transfer of 8 MiB from one process to another between their reads can appear as 16 MiB if both reads see the allocation, or zero if neither sees it. Even a clean scan cannot establish an instantaneous peak.
 
 To inspect an observer file offline, run `node linux-audit.mjs < observer.json` in a POSIX shell. Exit 1 flags concerns and exit 2 means invalid input. Even a clean result can miss brief child processes.
 

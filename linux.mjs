@@ -5,6 +5,8 @@
 // Only point this at a disposable test process you started. No global process scan.
 // Discovery uses numeric thread IDs and children lists. Short-lived or detached
 // children can be missed. Sampling a running tree is not atomic.
+// Sequential memory reads can double count or miss a transfer between processes.
+// Keep scanMs with sampled peaks. A clean scan does not prove an instantaneous peak.
 import { readFileSync, readdirSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
@@ -18,6 +20,21 @@ const code = error => codes.has(error?.code) ? error.code : 'unavailable'
 function number(s) {
   if (!/^\d+$/.test(s) || !Number.isSafeInteger(Number(s))) throw new Error()
   return Number(s)
+}
+// Parse a complete rollup before committing either reading. Reject malformed or
+// repeated required fields even when a separate line has a valid value.
+function memoryRollup(text) {
+  const values = new Map()
+  for (const line of text.split('\n')) {
+    if (!/^[ \t]*(?:Pss|Private_Clean|Private_Dirty)\b/.test(line)) continue
+    const match = /^(Pss|Private_Clean|Private_Dirty):[ \t]+(\d+)[ \t]+kB[ \t]*$/.exec(line)
+    if (!match || values.has(match[1])) throw new Error()
+    values.set(match[1], number(match[2]))
+  }
+  if (values.size !== 3) throw new Error()
+  const resident = values.get('Private_Clean') + values.get('Private_Dirty')
+  if (!Number.isSafeInteger(resident)) throw new Error()
+  return { pssKiB: values.get('Pss'), privateResidentKiB: resident }
 }
 function id(s) {
   if (!/^[1-9]\d*$/.test(s) || number(s) > 4194304) throw new Error()
@@ -148,10 +165,9 @@ export async function observe(args, {
       const atMs = now() - t0
       let pssKiB = null, privateResidentKiB = null
       try {
-        const rollup = io.read('/proc/' + pid + '/smaps_rollup')
-        pssKiB = number(/^Pss:[ \t]+(\d+)[ \t]+kB[ \t]*$/m.exec(rollup)?.[1])
-        privateResidentKiB = number(/^Private_Clean:[ \t]+(\d+)[ \t]+kB[ \t]*$/m.exec(rollup)?.[1]) +
-          number(/^Private_Dirty:[ \t]+(\d+)[ \t]+kB[ \t]*$/m.exec(rollup)?.[1])
+        const memory = memoryRollup(io.read('/proc/' + pid + '/smaps_rollup'))
+        pssKiB = memory.pssKiB
+        privateResidentKiB = memory.privateResidentKiB
       } catch (e) { fail('smaps_rollup', code(e)) }
       const children = new Set(), path = '/proc/' + pid + '/task'
       try {
