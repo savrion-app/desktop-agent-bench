@@ -256,6 +256,18 @@ try {
             if($members.Count -ne 1){throw 'engine'}
             $null=$app.Source.Read($members[0].ProcessId)
             $state='replay surface'
+            if($env:SAV_ECHO -ceq '1'){
+                $state='scripted reply'
+                $evidence=& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ./echo-window.ps1 -Window $window -Owner $app.Root.Id 2>$null
+                $resultCode=$LASTEXITCODE
+                if($resultCode -in (20..39)){$state="scripted guard $resultCode"}
+                if($resultCode -ne 0 -or $evidence -cne 'reply-verified'){throw 'reply'}
+                $app.Root.Refresh()
+                if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window -or $members[0].ProcessId -notin $app.Source.Members().Ids){throw 'changed'}
+                if(!(Test-Path -LiteralPath (Join-Path $dataPath 'replay-starts') -PathType Leaf)){throw 'no replay'}
+                Write-Output 'REPLAYECHO one fixed synthetic response verified twice, no provider comparison'
+                return
+            }
             $info=& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ./replay-panel.ps1 -Window $window -Owner $app.Root.Id 2>$null
             if($LASTEXITCODE -ne 0 -or $info -isnot [string] -or $info -cnotmatch '\A[01]{12}\z'){throw 'surface'}
             $app.Root.Refresh()
