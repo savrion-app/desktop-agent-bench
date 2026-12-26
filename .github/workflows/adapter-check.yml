@@ -29,7 +29,7 @@ jobs:
           git -c credential.helper= fetch -q --depth=1 --no-tags https://github.com/savrion-app/desktop-agent-bench.git "$GITHUB_SHA"
           test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
           git show FETCH_HEAD:adapters/savrion-0.2.0.patch > registration.patch
-          echo '26da2ed444cb3dc2798fc06640502cd55d5cb4b8c35f43e30cfbf53ad98517c8  registration.patch' | shasum -a 256 -c -
+          echo '031cf3d16aedae9adaa073c1d9b0868319ee6123025cf70299144b94c019fae8  registration.patch' | shasum -a 256 -c -
           git init -q upstream
           cd upstream
           git -c credential.helper= fetch -q --depth=1 --no-tags https://github.com/zqkra/ademark.git "$pin"
@@ -62,6 +62,10 @@ jobs:
           run_bun -e '
             import {getAdapter} from "./adapters/registry.ts";
             import {checkAdapter} from "./adapters/check.ts";
+            const actions = getAdapter("savrion").timed;
+            const expected = { launch:[{kind:"open",bundleId:"dev.savrion.desktop"}],
+              newThread:[{kind:"keys",combo:"cmd+n"}], send:[{kind:"enter"}] };
+            if (JSON.stringify(actions) !== JSON.stringify(expected)) throw Error("Unexpected draft steps");
             const result = await checkAdapter("savrion", getAdapter("savrion"));
             if (!result.ok || result.id !== "savrion" || result.install?.installed !== false)
               throw Error("Unexpected adapter or host state");

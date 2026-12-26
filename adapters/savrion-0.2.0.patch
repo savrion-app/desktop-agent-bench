@@ -62,10 +62,10 @@ index 543bd00..5ba8036 100644
    conductor,
 diff --git a/bench/adapters/savrion.ts b/bench/adapters/savrion.ts
 new file mode 100644
-index 0000000..392cbe1
+index 0000000..4f608f4
 --- /dev/null
 +++ b/bench/adapters/savrion.ts
-@@ -0,0 +1,15 @@
+@@ -0,0 +1,21 @@
 +// Savrion 0.2.0. Confirm the bundle, Accessibility and data locations on the calibration Mac.
 +import { profileAdapter } from "./profile.ts";
 +
@@ -77,6 +77,12 @@ index 0000000..392cbe1
 +  appName: "Savrion",
 +  bundleId: "dev.savrion.desktop",
 +  drive: "ax",
++  // Source-derived candidates only. A calibrated profile must verify or replace these.
++  timed: {
++    launch: [{ kind: "open", bundleId: "dev.savrion.desktop" }],
++    newThread: [{ kind: "keys", combo: "cmd+n" }],
++    send: [{ kind: "enter" }],
++  },
 +  dataDirs: ["~/.savrion"],
 +  launchAgents: [],
 +  vendorDirs: ["~/.savrion"],
