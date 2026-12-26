@@ -1,5 +1,5 @@
 // Standalone disposable macOS smoke check. No product, provider or display capture.
-// Compile with swiftc -parse-as-library -O. See OFFLINE.md for the job boundary.
+// Compile with swiftc -parse-as-library -O. See .github/workflows/offline-matrix.yml for the job boundary.
 import AppKit
 import Foundation
 import Dispatch
@@ -15,11 +15,16 @@ struct OfflineHidden {
     }
 
     static func allowed(_ env: [String: String]) -> Bool {
-        #if os(macOS) && arch(arm64)
+        #if os(macOS) && (arch(arm64) || arch(x86_64))
+        #if arch(arm64)
+        let expectedArch = "ARM64"
+        #else
+        let expectedArch = "X64"
+        #endif
         let repo = "savrion-app/desktop-agent-bench"
         let required = [
             "GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted",
-            "RUNNER_OS": "macOS", "RUNNER_ARCH": "ARM64",
+            "RUNNER_OS": "macOS", "RUNNER_ARCH": expectedArch,
             "GITHUB_REPOSITORY": repo, "GITHUB_REF": "refs/heads/main",
             "GITHUB_WORKFLOW_REF": repo + "/.github/workflows/offline-matrix.yml@refs/heads/main",
             "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_JOB": "offline",

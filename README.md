@@ -59,7 +59,7 @@ Use `node save.mjs NEW_FILE COMMAND ARGUMENTS` to preserve UTF-8 bytes. Supporte
 
 ## Running a study
 
-The manual [offline test workflow](.github/workflows/offline-matrix.yml) exercises the toolkit on Windows, Linux and macOS. It includes [five independent synthetic processes](ACP-PROCESSES.md) and a [Linux memory sampler check](LINUX-SMOKE.md). The optional Mac check inserts a character in a hidden AppKit field. It checks local editing and layout only. No desktop product, global keystroke or model account is involved in these tests.
+The manual [offline test workflow](.github/workflows/offline-matrix.yml) exercises the toolkit on Windows, Linux and macOS. It includes [five independent synthetic processes](ACP-PROCESSES.md) and a [Linux memory sampler check](LINUX-SMOKE.md). Use the macos-26-intel scope for a separate Intel compatibility run. Keep Apple Silicon and Intel results distinct. The optional Mac check inserts a character in a hidden AppKit field. It checks local editing and layout only. No desktop product, global keystroke or model account is involved in these tests.
 
 Use Node 24.11 or later in the Node 24 series for these offline checks. The [first-character checker](INPUT-GATE.md) tests whether the evidence shows a draft was typed, kept and restored. The [matched history generator](MATCHED.md) keeps the target chats at the same positions across 5 and 5,000 chats. [Check both traces](MATCHED-CHECK.md) before comparing switch times. Synthetic examples give no app scores.
 
