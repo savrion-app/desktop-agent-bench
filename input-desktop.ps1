@@ -17,7 +17,8 @@ public static class InputDesktop {
     public static string Layout() {
         var layout=GetKeyboardLayout(0);
         if(layout==IntPtr.Zero) return "absent";
-        return ImmIsIME(layout) ? "ime" : "present";
+        if((layout.ToInt64() & 0xffffffffL)==0x04090409) return ImmIsIME(layout) ? "us-with-ime" : "us";
+        return ImmIsIME(layout) ? "other-with-ime" : "other";
     }
 }
 '@
@@ -29,4 +30,4 @@ $details=[ordered]@{
 }
 Write-Output ('INPUTDESKTOP '+($details|ConvertTo-Json -Compress))
 if($Require -and ($details.sessionZero -or !$details.interactive -or !$details.inputDesktop -or
-    $details.layout -cne 'present')){throw 'No eligible keyboard session. Withhold keyboard results.'}
+    $details.layout -cnotin 'us','us-with-ime')){throw 'No eligible keyboard session. Withhold keyboard results.'}

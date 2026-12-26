@@ -19,17 +19,45 @@ public static class SingleMarker {
     [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr hwnd);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
     [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
-    [DllImport("imm32.dll")] static extern bool ImmIsIME(IntPtr layout);
+    [DllImport("imm32.dll")] static extern IntPtr ImmGetDefaultIMEWnd(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr hwnd,uint msg,UIntPtr wp,IntPtr lp,uint flags,uint timeout,out UIntPtr result);
+    [StructLayout(LayoutKind.Sequential)]
+    struct Gui {
+        public int size,flags;
+        public IntPtr active,focus,capture,menu,move,caret;
+        public int left,top,right,bottom;
+    }
+    [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread,ref Gui gui);
+    static int CheckFocus(IntPtr root,uint owner,uint editor) {
+        var gui=new Gui{size=Marshal.SizeOf(typeof(Gui))};
+        if(!GetGUIThreadInfo(0,ref gui) || gui.active!=root || gui.focus==IntPtr.Zero ||
+           (gui.flags & 30)!=0 || gui.capture!=IntPtr.Zero || gui.menu!=IntPtr.Zero) return 7;
+        uint pid;
+        var thread=GetWindowThreadProcessId(gui.focus,out pid);
+        if(thread==0 || (pid!=owner && pid!=editor)) return 8;
+        if((GetKeyboardLayout(thread).ToInt64() & 0xffffffffL)!=0x04090409) return 3;
+        var ime=ImmGetDefaultIMEWnd(gui.focus);
+        uint imePid;
+        if(ime==IntPtr.Zero || GetWindowThreadProcessId(ime,out imePid)!=thread || imePid!=pid) return 9;
+        // WM_IME_CONTROL, IMC_GETOPENSTATUS. Abort on timeout, error or active IME.
+        UIntPtr open;
+        if(SendMessageTimeoutW(ime,0x283,new UIntPtr(5u),IntPtr.Zero,0x22,150,out open)==IntPtr.Zero ||
+           open!=UIntPtr.Zero) return 14;
+        var again=new Gui{size=gui.size};
+        if(!GetGUIThreadInfo(0,ref again) || again.focus!=gui.focus || again.active!=root ||
+           (again.flags & 30)!=0 || again.capture!=IntPtr.Zero || again.menu!=IntPtr.Zero) return 15;
+        return 0;
+    }
     static bool attempted;
-    public static int Once(IntPtr hwnd,uint owner) {
+    public static int Once(IntPtr hwnd,uint owner,uint editor) {
         if(attempted || IntPtr.Size!=8 || hwnd==IntPtr.Zero) return 1;
         attempted=true;
         var pair=new Input[]{new Input{type=1,scan=120,flags=4},new Input{type=1,scan=120,flags=6}};
         uint pid;
         var thread=GetWindowThreadProcessId(hwnd,out pid);
         if(thread==0 || pid!=owner) return 2;
-        var layout=GetKeyboardLayout(thread);
-        if(layout==IntPtr.Zero || ImmIsIME(layout)) return 3;
+        int route=CheckFocus(hwnd,owner,editor);
+        if(route!=0) return route;
         foreach(var k in new int[]{1,2,4,5,6,13,16,17,18,91,92,160,161,162,163,164,165})
             if(GetAsyncKeyState(k)<0) return 4;
         if(GetLastActivePopup(hwnd)!=hwnd || GetForegroundWindow()!=hwnd) return 5;
@@ -50,7 +78,7 @@ $stamp.key={
     if($field.Pattern.Current.IsReadOnly -or (Read-DraftFocus $field.Editor $Window $Owner) -cne 'F'){throw 'route'}
     $stamp.start=[Diagnostics.Stopwatch]::GetTimestamp()
     $stageKey=1
-    $dispatchResult=[SingleMarker]::Once([IntPtr]$Window,$Owner)
+    $dispatchResult=[SingleMarker]::Once([IntPtr]$Window,$Owner,$field.Editor.Current.ProcessId)
     if($dispatchResult -ne 0){exit (6000+$dispatchResult)}
     $stageKey=2
     $hz=[Diagnostics.Stopwatch]::Frequency
