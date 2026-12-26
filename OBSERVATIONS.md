@@ -2,6 +2,14 @@
 
 Each app ran on a separate Windows Server 2025 machine with four logical processors. No agent accounts or live prompts were used. **The apps opened on different screens.** The first-run resource pilot and the later draft trials below use different setup steps. Do not combine their measurements.
 
+## Five open scripted chats
+
+Savrion 0.2.0 recorded **134.78 MB median private working set** and **0.416% mean machine CPU** in [one Windows run](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51893655132). The largest of 15 roughly one-second samples was 134.93 MB. Shared pages are excluded. CPU sums the app job's CPU time over 15.015 seconds and divides by elapsed time and four logical processors.
+
+The installed app used its built-in fake agent at 0.04× speed. Five distinct turns were open at both ends of the sample and all five later returned the expected text. The check cannot tell whether each chat streamed or rendered updates during sampling. This measures a slow replay in one app, with no live model inference. It cannot rank products or predict the cost of five real agents.
+
+Run `node replay-five.mjs` to recalculate from [the archived counters](five-51893655132.json). The manual Windows pilot used `server2025=true` and `visible=sav-five` at commit `0cfdbd9`.
+
 ## Can an already focused draft receive a key?
 
 Yes for these three completed trials. One synthetic Unicode **x** reached the draft, remained after a 550 ms wait and was cleared. Two subsequent reads confirmed the original empty state. No message was sent.

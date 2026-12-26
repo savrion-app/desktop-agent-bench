@@ -4,6 +4,8 @@ Compare desktop coding agents on the same computer. Generate the same project an
 
 **Source preview by the Savrion team.** We measured Windows installer downloads and the files placed in each app folder. Startup, memory and CPU comparisons need matched desktop runs. The example timings are invented to show how the tools work.
 
+See [five open scripted chats in Savrion](OBSERVATIONS.md#five-open-scripted-chats) for a Windows workload pilot with raw samples. There is no equivalent T3 Code or Orca result yet.
+
 ## Windows x64 downloads and app folders
 
 ![Windows installer downloads for three pinned releases](poster.svg)
