@@ -34,7 +34,15 @@ public static class SetupWindow {
         if($rootId -cne $initial -or !$root.Current.IsEnabled -or $root.Current.IsOffscreen){throw 'root'}
         $nodes=$root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
         if(!$nodes.Count -or $nodes.Count -gt 4000){throw 'nodes'}
-        if(!$step -and !(Get-T3PanelEvidence $root $nodes $Owner).optionalSkipCandidate){throw 'screen'}
+        if(!$step){
+            $panel=Get-T3PanelEvidence $root $nodes $Owner
+            $code=3100
+            foreach($key in 'complete','skipButton','uniqueSkipButton','visibleSkip','enabledSkip','focusableSkip',
+                'invokeAvailable','uniqueWelcome','uniqueSignInCaption','sharedPanel','sharedDocument','optionalSkipCandidate'){
+                if(!$panel[$key]){exit $code}
+                $code++
+            }
+        }
         $target=@('Skip for now','Start without an agent','Add project')[$step]
         $heading=@('Welcome to T3 Code','Set up your agents.','What should we work on?')[$step]
         $ids=@{}
@@ -98,7 +106,10 @@ public static class SetupWindow {
         return @{Identity=$fingerprint;Pattern=$pattern}
     }
     $process=[Diagnostics.Process]::GetProcessById($Owner)
-    $initial=Identity ([Windows.Automation.AutomationElement]::FromHandle([IntPtr]$Window))
+    $startRoot=[Windows.Automation.AutomationElement]::FromHandle([IntPtr]$Window)
+    $initial=Identity $startRoot
+    $null=$startRoot.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
+    Start-Sleep -Seconds 3
     for($i=0;$i -le 2;$i++){
         $stage=21+3*$i
         $a=Read-Step $i

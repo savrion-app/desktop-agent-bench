@@ -208,7 +208,7 @@ try {
         if($draft -or $setupT3){
             $state='editor or onboarding ownership'
             $helper=if($setupT3){'t3-setup.ps1'}else{'draft-window.ps1'}
-            Start-Sleep -Seconds 10
+            Start-Sleep -Seconds $(if($setupT3){30}else{10})
             $app.Root.Refresh()
             $window=$app.Root.MainWindowHandle.ToInt64()
             if(!$window -or $app.Root.HasExited){throw 'closed'}
@@ -225,7 +225,7 @@ try {
                 if(!$check.WaitForExit(30000)){$check.Kill($true);throw 'timeout'}
                 $noScratch=$setupT3 -and $check.ExitCode -eq 29
                 if($check.ExitCode -and !$noScratch){
-                    if($setupT3 -and ($check.ExitCode -eq 20 -or $check.ExitCode -in (2000..2813))){$state="T3 setup guard $($check.ExitCode)"}
+                    if($setupT3 -and ($check.ExitCode -eq 20 -or $check.ExitCode -in (2000..2813) -or $check.ExitCode -in (3100..3120))){$state="T3 setup guard $($check.ExitCode)"}
                     if($check.ExitCode -in 10,12,13,14,15,16){$state="draft guard $($check.ExitCode)"}
                     throw 'failed'
                 }
