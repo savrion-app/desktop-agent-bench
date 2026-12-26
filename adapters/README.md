@@ -11,3 +11,7 @@ Do not run a reset with this draft. Data paths, update state, window geometry, t
 Run `python3 -I adapters/check-release.py` from the toolkit root to verify the pinned [Apple Silicon archive](https://github.com/savrion-app/savrion/releases/tag/v0.2.0) in memory. It checks the archive digest, bundle fields, Mach-O architecture and main executable. No files are extracted or launched.
 
 The main executable in that tarball has SHA-256 `d1f6ed49cadd63dd9805ee93e05ac9fe15188a71f10fdba2dce67a2decd7eda0`. On the calibration Mac, independently run `shasum -a 256 /Applications/Savrion.app/Contents/MacOS/savrion`. Investigate differences before testing. Use the actual installed executable for the profile. The DMG and archive hashes describe different files.
+
+## Adapter interface
+
+The [Linux conformance run](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51873382649) passed the upstream checkAdapter function for the registered draft with no app installed. Its eight unfilled fields were composerRect, threadRect, focusClick, masks, launchAgents, timed.launch, timed.newThread and timed.send. Inspect each during calibration. For example, an empty launchAgents list is appropriate if there are no launch agents. An interface pass does not imply a usable profile.

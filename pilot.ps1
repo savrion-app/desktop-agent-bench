@@ -10,6 +10,29 @@ if(!$IsWindows -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
 }
 $joint=$env:JOINT -ceq 'true'
 if($joint -and !$Extended){throw 'Joint mode requires extended resident.'}
+function Write-PanelEvidence($app,[long]$window,$Product,$phase){
+    $probe=[Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe")
+    $probe.Arguments="-NoProfile -NonInteractive -File ./surface.ps1 -Window $window -Owner $($app.Root.Id) -PanelProduct $Product"
+    $probe.WorkingDirectory=$PWD.Path
+    $probe.UseShellExecute=$false
+    $probe.CreateNoWindow=$true
+    $probe.RedirectStandardOutput=$true
+    $probe.RedirectStandardError=$true
+    $check=[Diagnostics.Process]::Start($probe)
+    try {
+        $out=$check.StandardOutput.ReadToEndAsync()
+        $check.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null) | Out-Null
+        if(!$check.WaitForExit(30000)){$check.Kill($true);throw 'timeout'}
+        if($check.ExitCode){throw 'failed'}
+        . ./surface-guard.ps1
+        . ./panel-guard.ps1
+        $record=ConvertTo-SafeDiscovery -Raw $out.Result -Product $Product
+    } finally { $check.Dispose() }
+    $app.Root.Refresh()
+    if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
+    Write-Output ($phase+'SURFACE '+$record.surface)
+    Write-Output ($phase+'PANEL '+$record.panel)
+}
 $state='setup'
 $visible=$env:WINDOW_OBSERVER_DISPOSABLE -ceq '1'
 $repeat=$env:WINDOW_RELAUNCH_DISPOSABLE -ceq '1'
@@ -167,26 +190,7 @@ try {
         $app.Root.Refresh()
         $window=$app.Root.MainWindowHandle.ToInt64()
         if($app.Root.HasExited -or !$window){throw 'closed'}
-        $probe=[Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe")
-        $probe.Arguments="-NoProfile -NonInteractive -File ./surface.ps1 -Window $window -Owner $($app.Root.Id) -PanelProduct $Product"
-        $probe.WorkingDirectory=$PWD.Path
-        $probe.UseShellExecute=$false
-        $probe.CreateNoWindow=$true
-        $probe.RedirectStandardOutput=$true
-        $probe.RedirectStandardError=$true
-        $check=[Diagnostics.Process]::Start($probe)
-        $out=$check.StandardOutput.ReadToEndAsync()
-        $check.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null) | Out-Null
-        if(!$check.WaitForExit(30000)){$check.Kill($true);throw 'timeout'}
-        if($check.ExitCode){throw 'failed'}
-        . ./surface-guard.ps1
-        . ./panel-guard.ps1
-        $record=ConvertTo-SafeDiscovery -Raw $out.Result -Product $Product
-        $check.Dispose()
-        $app.Root.Refresh()
-        if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
-        Write-Output ('SURFACE '+$record.surface)
-        Write-Output ('PANEL '+$record.panel)
+        Write-PanelEvidence $app $window $Product ''
         return
     }
     $state='settle'
@@ -208,6 +212,8 @@ try {
         if($joint){
             $state='joint CPU and private working set'
             & ./joint-product.ps1 -Launch $app -Product $Product -Version $row.tag -MeasuredWindow $measuredWindow -Extended
+            $state='post-sample panel'
+            Write-PanelEvidence $app ($measuredWindow.ToInt64()) $Product 'END-'
             return
         }
         $state='private working set'
