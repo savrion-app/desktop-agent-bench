@@ -275,12 +275,14 @@ public static class SetupWindow {
                     . "$PSScriptRoot/draft-focus.ps1"
                     @{trace='';observe={param($element) Read-DraftFocus $element $Window $Owner}}
                 }else{$null}
+                if($env:DRAFT_KEY -ceq '1'){. "$PSScriptRoot/draft-key.ps1"}
                 Test-ScratchValue {
                     $snapshot=Read-Step 3 $false
                     if($snapshot.Identity -cne $expectedEditor){throw 'changed'}
                     $snapshot
                 } {Start-Sleep -Milliseconds 550} $stamp
-                if($null -ne $stamp){[Console]::WriteLine("ticks $($stamp.start) $($stamp.returned) $($stamp.retained) $($stamp.trace)")}
+                if($env:DRAFT_KEY -ceq '1'){[Console]::WriteLine("key $($stamp.start) $($stamp.seen) $($stamp.retained) $($stamp.trace)")}
+                elseif($null -ne $stamp){[Console]::WriteLine("ticks $($stamp.start) $($stamp.returned) $($stamp.retained) $($stamp.trace)")}
             }catch{
                 $errors=@('identity','changed','readonly','format','unexpected-initial','retention',
                     'clear','write','mismatch-write','mismatch-cleared','mismatch-settled')

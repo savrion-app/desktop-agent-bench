@@ -8,7 +8,9 @@ function Test-ScratchValue([scriptblock]$Inspect,[scriptblock]$Wait,[hashtable]$
         if($phase -ne 'initial'){& $Wait}
         $s=& $Inspect
         if($null -ne $Stamp -and $Stamp.ContainsKey('observe')){
-            $Stamp.trace+=(& $Stamp.observe $s.Editor)
+            $focusSample=& $Stamp.observe $s.Editor
+            if($Stamp.ContainsKey('key') -and ($focusSample -isnot [string] -or !$focusSample.Equals('F'))){throw 'focus'}
+            $Stamp.trace+=$focusSample
         }
         if(!$s -or $s.Safe -isnot [bool] -or !$s.Safe -or !$s.Identity -or $s.Identity -isnot [string] -or
            ($id -and !$id.Equals($s.Identity))){throw 'identity'}
@@ -32,7 +34,11 @@ function Test-ScratchValue([scriptblock]$Inspect,[scriptblock]$Wait,[hashtable]$
             if(!$v.Equals($initialValue) -or !$t.Equals($textInitial)){throw "mismatch-$phase"}
             if($phase -eq 'write'){try{
                 if($null -ne $Stamp){$Stamp.start=[Diagnostics.Stopwatch]::GetTimestamp()}
-                $s.Pattern.SetValue('x')
+                if($null -ne $Stamp -and $Stamp.ContainsKey('key')){
+                    if($Stamp.trace -cne 'FF'){throw 'focus'}
+                    & $Stamp.key $s
+                    if(!$Stamp.seen){throw 'missing'}
+                }else{$s.Pattern.SetValue('x')}
                 if($null -ne $Stamp){$Stamp.returned=[Diagnostics.Stopwatch]::GetTimestamp()}
             }catch{throw 'write'}}
         }

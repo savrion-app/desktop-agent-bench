@@ -14,3 +14,14 @@ function Read-DraftTiming([string]$Line,[long]$Origin,[long]$Begin,[long]$End,[l
         clearedByMs=[Math]::Ceiling(1000.0*($End-$Origin)/$Hz)
     }
 }
+
+function Read-KeyTiming([string]$Line,[long]$Origin,[long]$Begin,[long]$End,[long]$Hz){
+    if($Line -cnotmatch '\Akey [1-9][0-9]{0,17} [1-9][0-9]{0,17} [1-9][0-9]{0,17} FFFFF\r?\n\z'){throw 'key receipt'}
+    $t=Read-DraftTiming ('ticks '+$Line.Substring(4)) $Origin $Begin $End $Hz
+    $parts=$Line.Split(' ')
+    $delta=[long]$parts[2]-[long]$parts[1]
+    if($delta -le 0 -or $delta/$Hz -gt 2){throw 'readback'}
+    $t.Remove('setValueCallMs')
+    $t.readbackByMs=[Math]::Ceiling(1000.0*$delta/$Hz)
+    return $t
+}

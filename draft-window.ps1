@@ -66,6 +66,7 @@ try {
         . "$PSScriptRoot/draft-focus.ps1"
         @{trace='';observe={param($element) Read-DraftFocus $element $Window $Owner}}
     }else{$null}
+    if($env:DRAFT_KEY -ceq '1'){. "$PSScriptRoot/draft-key.ps1"}
     $poll=[pscustomobject]@{First=$null}
     if($null -ne $stamp){
         for($attempt=0;$attempt -lt 6;$attempt++){
@@ -79,7 +80,8 @@ try {
         if($null -ne $poll.First){$poll.First;$poll.First=$null}
         else{Inspect-Field}
     } {Start-Sleep -Milliseconds 550} $stamp
-    if($null -ne $stamp){[Console]::WriteLine("ticks $($stamp.start) $($stamp.returned) $($stamp.retained) $($stamp.trace)")}
+    if($env:DRAFT_KEY -ceq '1'){[Console]::WriteLine("key $($stamp.start) $($stamp.seen) $($stamp.retained) $($stamp.trace)")}
+    elseif($null -ne $stamp){[Console]::WriteLine("ticks $($stamp.start) $($stamp.returned) $($stamp.retained) $($stamp.trace)")}
     exit 0
 }catch{
     switch($_.Exception.Message){

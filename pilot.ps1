@@ -44,6 +44,8 @@ $scratchT3=$env:T3_SCRATCH -ceq '1'
 $markerT3=$env:T3_MARKER -ceq '1'
 $draftIdle=$env:DRAFT_IDLE -ceq '1'
 $draftTime=$env:DRAFT_TIME -ceq '1'
+$draftKey=$env:DRAFT_KEY -ceq '1'
+if($draftKey -and !$draftTime){throw 'Invalid key mode'}
 if($draftTime){
     if($draftIdle -or $env:DRAFT_RETURN -ceq '1' -or (!$draft -and !$markerT3) -or
        [Environment]::OSVersion.Version.Build -ne 26100){throw 'Bad timing mode'}
@@ -352,7 +354,8 @@ try {
                     if($timed){
                         $state='draft timing'
                         if(!$receipt.Wait(2000)){throw 'receipt'}
-                        $times=Read-DraftTiming $receipt.Result $origin $begin $finish ([Diagnostics.Stopwatch]::Frequency)
+                        if($draftKey){$times=Read-KeyTiming $receipt.Result $origin $begin $finish ([Diagnostics.Stopwatch]::Frequency)}
+                        else{$times=Read-DraftTiming $receipt.Result $origin $begin $finish ([Diagnostics.Stopwatch]::Frequency)}
                     }
                 }finally{$check.Dispose()}
                 $app.Root.Refresh()
@@ -377,7 +380,12 @@ try {
                 $result=[ordered]@{schema='draft-time-v1';product=$Product;version=$row.tag;
                     forcedAccessibility=$setupT3;scratch=$scratchT3;comparable=$false;
                     keyboardMeasured=$false;timing=$times}
-                Write-Output ('DRAFTTIME '+($result|ConvertTo-Json -Compress))
+                if($draftKey){
+                    $result.schema='draft-key-v1'
+                    $result.Remove('keyboardMeasured')
+                    $result.unicodePairVerified=$true
+                    Write-Output ('DRAFTKEY '+($result|ConvertTo-Json -Compress))
+                }else{Write-Output ('DRAFTTIME '+($result|ConvertTo-Json -Compress))}
             }
             elseif($markerT3){Write-Output 'T3DRAFT scratch value retained and cleared, keyboard and persistence unverified'}
             elseif($scratchT3){Write-Output 'T3SCRATCH stable Message New thread edit, writable ValuePattern, no input attempted'}

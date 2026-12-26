@@ -10,7 +10,7 @@ on:
         description: Check window visibility on a disposable desktop before optional launch timing
         type: choice
         default: 'off'
-        options: ['off', 'fixture', 'products', 'close-fixture', 'repeat', 'after-close', 'repeat-minute', 'startup', 'draft', 'draft-time', 'draft-idle', 'draft-return', 'sav-restore', 't3-setup', 't3-scratch', 't3-draft', 'orca-wizard']
+        options: ['off', 'fixture', 'products', 'close-fixture', 'repeat', 'after-close', 'repeat-minute', 'startup', 'draft', 'draft-time', 'draft-key', 'draft-idle', 'draft-return', 'sav-restore', 't3-setup', 't3-scratch', 't3-draft', 'orca-wizard']
       extended:
         description: With resident and server2025, sample every five seconds for five minutes
         type: boolean
@@ -45,11 +45,11 @@ jobs:
   inspect:
     if: github.repository == 'savrion-app/desktop-agent-bench' && github.ref == 'refs/heads/main' && github.event.repository.private == false
     runs-on: ${{ inputs.server2025 && 'windows-2025' || 'windows-2022' }}
-    timeout-minutes: ${{ (inputs.visible == 'draft-time' || inputs.visible == 'draft-idle' || (inputs.visible == 'draft-return' || inputs.visible == 'sav-restore')) && 20 || 12 }}
+    timeout-minutes: ${{ (inputs.visible == 'draft-time' || inputs.visible == 'draft-key' || inputs.visible == 'draft-idle' || (inputs.visible == 'draft-return' || inputs.visible == 'sav-restore')) && 20 || 12 }}
     strategy:
       fail-fast: false
       matrix:
-        product: ${{ fromJSON(inputs.visible == 'sav-restore' && '["savrion"]' || (inputs.visible == 'draft-time' || inputs.visible == 'draft-idle' || inputs.visible == 'draft-return') && '["savrion","t3"]' || inputs.visible == 'orca-wizard' && '["orca"]' || (inputs.visible == 't3-setup' || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft')) && '["t3"]' || (inputs.visible == 'draft' || inputs.visible == 'startup') && '["savrion"]' || (inputs.smoke || inputs.visible == 'fixture' || inputs.visible == 'close-fixture') && '["control"]' || '["savrion","t3","orca"]') }}
+        product: ${{ fromJSON(inputs.visible == 'sav-restore' && '["savrion"]' || (inputs.visible == 'draft-time' || inputs.visible == 'draft-key' || inputs.visible == 'draft-idle' || inputs.visible == 'draft-return') && '["savrion","t3"]' || inputs.visible == 'orca-wizard' && '["orca"]' || (inputs.visible == 't3-setup' || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft')) && '["t3"]' || (inputs.visible == 'draft' || inputs.visible == 'startup') && '["savrion"]' || (inputs.smoke || inputs.visible == 'fixture' || inputs.visible == 'close-fixture') && '["control"]' || '["savrion","t3","orca"]') }}
         trace: ${{ fromJSON(inputs.visible == 'startup' && '["early","late"]' || '["none"]') }}
     name: ${{ inputs.visible == 'startup' && format('startup ({0})', matrix.trace) || format('inspect ({0})', matrix.product) }}
     steps:
@@ -59,31 +59,35 @@ jobs:
       - name: Validate pilot settings
         shell: pwsh
         run: |
-          if ('${{ (inputs.visible == 'draft-time' || inputs.visible == 'draft-idle' || (inputs.visible == 'draft-return' || inputs.visible == 'sav-restore')) && !inputs.server2025 }}' -eq 'true') { throw 'Draft timing, idle and return checks require Server 2025.' }
+          if ('${{ (inputs.visible == 'draft-time' || inputs.visible == 'draft-key' || inputs.visible == 'draft-idle' || (inputs.visible == 'draft-return' || inputs.visible == 'sav-restore')) && !inputs.server2025 }}' -eq 'true') { throw 'Draft timing, idle and return checks require Server 2025.' }
           if ('${{ (inputs.visible == 'after-close' || inputs.visible == 'repeat-minute') && !inputs.server2025 }}' -eq 'true') { throw 'Post-close memory requires Server 2025.' }
           if ('${{ inputs.joint && !(inputs.server2025 && (inputs.smoke || (inputs.resident && inputs.extended))) }}' -eq 'true') { throw 'Use Server 2025 with smoke or extended resident for joint observations.' }
           if ('${{ inputs.extended && !(inputs.resident && inputs.server2025) }}' -eq 'true') { throw 'Extended requires resident on Server 2025.' }
           if ('${{ inputs.visible != 'off' && (inputs.resident || inputs.smoke || inputs.discovery || inputs.folder || inputs.diagnostic) }}' -eq 'true') { throw 'Window checks run separately.' }
       - name: Observe a known sequence of synthetic windows
-        if: (inputs.visible == 'draft-time' || inputs.visible == 'draft-idle' || (inputs.visible == 'draft-return' || inputs.visible == 'sav-restore')) || inputs.visible == 'orca-wizard' || inputs.visible == 'fixture' || inputs.visible == 'products' || (inputs.visible == 't3-setup' || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft')) || inputs.visible == 'draft' || inputs.visible == 'startup'
+        if: (inputs.visible == 'draft-time' || inputs.visible == 'draft-key' || inputs.visible == 'draft-idle' || (inputs.visible == 'draft-return' || inputs.visible == 'sav-restore')) || inputs.visible == 'orca-wizard' || inputs.visible == 'fixture' || inputs.visible == 'products' || (inputs.visible == 't3-setup' || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft')) || inputs.visible == 'draft' || inputs.visible == 'startup'
         env:
           WINDOW_OBSERVER_DISPOSABLE: '1'
         shell: pwsh
         run: ./window-smoke.ps1
       - name: Check synthetic T3 panels
-        if: (inputs.visible == 'draft-time' || inputs.visible == 'draft-idle' || (inputs.visible == 'draft-return' || inputs.visible == 'sav-restore')) || (inputs.visible == 't3-setup' || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft'))
+        if: (inputs.visible == 'draft-time' || inputs.visible == 'draft-key' || inputs.visible == 'draft-idle' || (inputs.visible == 'draft-return' || inputs.visible == 'sav-restore')) || (inputs.visible == 't3-setup' || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft'))
         shell: pwsh
         run: ./t3-panel.test.ps1
       - name: Check synthetic draft cycles
-        if: (inputs.visible == 'draft-time' || inputs.visible == 'draft-idle' || (inputs.visible == 'draft-return' || inputs.visible == 'sav-restore')) || inputs.visible == 'draft'
+        if: (inputs.visible == 'draft-time' || inputs.visible == 'draft-key' || inputs.visible == 'draft-idle' || (inputs.visible == 'draft-return' || inputs.visible == 'sav-restore')) || inputs.visible == 'draft'
         shell: pwsh
         run: ./draft-cycle-check.ps1
       - name: Validate draft timing boundaries
-        if: inputs.visible == 'draft-time'
+        if: inputs.visible == 'draft-time' || inputs.visible == 'draft-key'
         shell: pwsh
         run: ./draft-time-check.ps1
+      - name: Check synthetic Unicode routing and cleanup
+        if: inputs.visible == 'draft-key'
+        shell: pwsh
+        run: ./key-cycle-check.ps1
       - name: Check both scratch editor text representations
-        if: (inputs.visible == 'draft-time' || inputs.visible == 'draft-idle' || (inputs.visible == 'draft-return' || inputs.visible == 'sav-restore')) || inputs.visible == 't3-draft'
+        if: (inputs.visible == 'draft-time' || inputs.visible == 'draft-key' || inputs.visible == 'draft-idle' || (inputs.visible == 'draft-return' || inputs.visible == 'sav-restore')) || inputs.visible == 't3-draft'
         shell: pwsh
         run: ./t3-value-check.ps1
       - name: Check synthetic startup member timestamps
@@ -121,14 +125,15 @@ jobs:
         env:
           SAV_RESTORE: ${{ inputs.visible == 'sav-restore' && '1' || '0' }}
           DRAFT_RETURN: ${{ (inputs.visible == 'draft-return' || inputs.visible == 'sav-restore') && '1' || '0' }}
-          DRAFT_TIME: ${{ inputs.visible == 'draft-time' && '1' || '0' }}
+          DRAFT_KEY: ${{ inputs.visible == 'draft-key' && '1' || '0' }}
+          DRAFT_TIME: ${{ (inputs.visible == 'draft-time' || inputs.visible == 'draft-key') && '1' || '0' }}
           DRAFT_IDLE: ${{ inputs.visible == 'draft-idle' && '1' || '0' }}
           DISCOVERY_ONLY: ${{ inputs.discovery }}
           ORCA_WIZARD: ${{ inputs.visible == 'orca-wizard' && '1' || '0' }}
-          T3_MARKER: ${{ (((inputs.visible == 'draft-time' || inputs.visible == 'draft-idle' || inputs.visible == 'draft-return') && matrix.product == 't3') || inputs.visible == 't3-draft') && '1' || '0' }}
-          T3_SCRATCH: ${{ (((inputs.visible == 'draft-time' || inputs.visible == 'draft-idle' || inputs.visible == 'draft-return') && matrix.product == 't3') || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft')) && '1' || '0' }}
-          T3_SETUP: ${{ (((inputs.visible == 'draft-time' || inputs.visible == 'draft-idle' || inputs.visible == 'draft-return') && matrix.product == 't3') || (inputs.visible == 't3-setup' || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft'))) && '1' || '0' }}
-          DRAFT_CYCLE: ${{ (((inputs.visible == 'draft-time' || inputs.visible == 'draft-idle' || (inputs.visible == 'draft-return' || inputs.visible == 'sav-restore')) && matrix.product == 'savrion') || inputs.visible == 'draft') && '1' || '0' }}
+          T3_MARKER: ${{ (((inputs.visible == 'draft-time' || inputs.visible == 'draft-key' || inputs.visible == 'draft-idle' || inputs.visible == 'draft-return') && matrix.product == 't3') || inputs.visible == 't3-draft') && '1' || '0' }}
+          T3_SCRATCH: ${{ (((inputs.visible == 'draft-time' || inputs.visible == 'draft-key' || inputs.visible == 'draft-idle' || inputs.visible == 'draft-return') && matrix.product == 't3') || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft')) && '1' || '0' }}
+          T3_SETUP: ${{ (((inputs.visible == 'draft-time' || inputs.visible == 'draft-key' || inputs.visible == 'draft-idle' || inputs.visible == 'draft-return') && matrix.product == 't3') || (inputs.visible == 't3-setup' || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft'))) && '1' || '0' }}
+          DRAFT_CYCLE: ${{ (((inputs.visible == 'draft-time' || inputs.visible == 'draft-key' || inputs.visible == 'draft-idle' || (inputs.visible == 'draft-return' || inputs.visible == 'sav-restore')) && matrix.product == 'savrion') || inputs.visible == 'draft') && '1' || '0' }}
           STARTUP_TRACE: ${{ matrix.trace }}
           DIAGNOSTIC_ONLY: ${{ inputs.diagnostic }}
           INSTALL_ONLY: ${{ inputs.folder }}
@@ -138,5 +143,5 @@ jobs:
           WINDOW_RELAUNCH_DISPOSABLE: ${{ (inputs.visible == 'repeat' || (inputs.visible == 'after-close' || inputs.visible == 'repeat-minute')) && '1' || '0' }}
           JOINT: ${{ inputs.joint }}
           EXTENDED: ${{ inputs.extended }}
-          WINDOW_OBSERVER_DISPOSABLE: ${{ (((inputs.visible == 'draft-time' || inputs.visible == 'draft-idle' || (inputs.visible == 'draft-return' || inputs.visible == 'sav-restore'))) || (inputs.visible == 'orca-wizard' || (inputs.visible == 't3-setup' || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft')) || inputs.visible == 'draft' || inputs.visible == 'startup' || inputs.visible == 'products' || inputs.visible == 'repeat' || (inputs.visible == 'after-close' || inputs.visible == 'repeat-minute'))) && '1' || '0' }}
+          WINDOW_OBSERVER_DISPOSABLE: ${{ (((inputs.visible == 'draft-time' || inputs.visible == 'draft-key' || inputs.visible == 'draft-idle' || (inputs.visible == 'draft-return' || inputs.visible == 'sav-restore'))) || (inputs.visible == 'orca-wizard' || (inputs.visible == 't3-setup' || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft')) || inputs.visible == 'draft' || inputs.visible == 'startup' || inputs.visible == 'products' || inputs.visible == 'repeat' || (inputs.visible == 'after-close' || inputs.visible == 'repeat-minute'))) && '1' || '0' }}
         run: ./pilot.ps1 -Product ${{ matrix.product }} -Discovery:($env:DISCOVERY_ONLY -eq 'true') -Diagnostic:($env:DIAGNOSTIC_ONLY -eq 'true') -InstallOnly:($env:INSTALL_ONLY -eq 'true') -Resident:($env:RESIDENT_ONLY -eq 'true') -Extended:($env:EXTENDED -eq 'true')
