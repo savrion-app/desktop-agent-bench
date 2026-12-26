@@ -194,7 +194,7 @@ test('joint evidence requires both controls and exactly one matching trace per p
   }
 })
 
-test('replay the recorded Windows session with all native controls',async()=>{
+test('replay both recorded Windows sessions with all native controls',async()=>{
   const {replay}=await import('./replay-joint.mjs')
   const batch=replay()
   assert.equal(batch.comparable,false)
@@ -203,5 +203,13 @@ test('replay the recorded Windows session with all native controls',async()=>{
     ['savrion',false,60,1750,53891072,5],
     ['t3',false,60,1343.75,153995264,5],
     ['orca',false,60,1187.5,168695808,5]
+  ])
+  const repeat=replay(1)
+  assert.equal(repeat.comparable,false)
+  assert.deepEqual(repeat.products.map(p=>[p.product,p.screenVerified,p.overall.samples,p.overall.cpuMs,
+    p.overall.medianPrivateWorkingSetBytes,p.minutes.length]),[
+    ['savrion',false,60,1781.25,55414784,5],
+    ['t3',false,60,1484.375,164089856,5],
+    ['orca',false,60,1171.875,173494272,5]
   ])
 })

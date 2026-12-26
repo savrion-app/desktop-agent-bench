@@ -22,9 +22,11 @@ The app folder counts logical file bytes before the pilot launches the app. It e
 
 Codex is excluded until we have an equivalent standalone Windows installer. [Check the exact filenames and collection date](downloads.json).
 
-## Replay a five-minute Windows pilot
+## Windows first-run observations
 
-Run `node replay-joint.mjs` with Node.js 24 to recompute private RAM and CPU from [180 recorded intervals](joint-pilot.json). This runs offline without installing any apps. Each product opened on a separate machine and the initial screens were unverified. These traces demonstrate the [measurement method](JOINT.md), without establishing a performance ranking. [Original jobs](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51870556959)
+[See both runs of RAM, CPU and what remained after closing the window](OBSERVATIONS.md). Each app opened on a separate machine with an unverified initial screen. These observations cannot establish an idle ranking.
+
+Run `node replay-joint.mjs` with Node.js 24 to recompute the RAM and CPU measurements from 360 recorded intervals offline without installing any apps.
 
 ## Try it in a minute
 
