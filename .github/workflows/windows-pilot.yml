@@ -10,7 +10,7 @@ on:
         description: Check window visibility on a disposable desktop before optional launch timing
         type: choice
         default: 'off'
-        options: ['off', 'fixture', 'products', 'close-fixture']
+        options: ['off', 'fixture', 'products', 'close-fixture', 'repeat']
       extended:
         description: With resident and server2025, sample every five seconds for five minutes
         type: boolean
@@ -67,7 +67,7 @@ jobs:
         shell: pwsh
         run: ./window-smoke.ps1
       - name: Check normal close, ignored close, hidden window and lingering child
-        if: inputs.visible == 'close-fixture'
+        if: inputs.visible == 'close-fixture' || inputs.visible == 'repeat'
         shell: pwsh
         env:
           WINDOW_OBSERVER_DISPOSABLE: '1'
@@ -98,7 +98,8 @@ jobs:
           DIAGNOSTIC_ONLY: ${{ inputs.diagnostic }}
           INSTALL_ONLY: ${{ inputs.folder }}
           RESIDENT_ONLY: ${{ inputs.resident }}
+          WINDOW_RELAUNCH_DISPOSABLE: ${{ inputs.visible == 'repeat' && '1' || '0' }}
           JOINT: ${{ inputs.joint }}
           EXTENDED: ${{ inputs.extended }}
-          WINDOW_OBSERVER_DISPOSABLE: ${{ inputs.visible == 'products' && '1' || '0' }}
+          WINDOW_OBSERVER_DISPOSABLE: ${{ (inputs.visible == 'products' || inputs.visible == 'repeat') && '1' || '0' }}
         run: ./pilot.ps1 -Product ${{ matrix.product }} -Discovery:($env:DISCOVERY_ONLY -eq 'true') -Diagnostic:($env:DIAGNOSTIC_ONLY -eq 'true') -InstallOnly:($env:INSTALL_ONLY -eq 'true') -Resident:($env:RESIDENT_ONLY -eq 'true') -Extended:($env:EXTENDED -eq 'true')

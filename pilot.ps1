@@ -12,6 +12,8 @@ $joint=$env:JOINT -ceq 'true'
 if($joint -and !$Extended){throw 'Joint mode requires extended resident.'}
 $state='setup'
 $visible=$env:WINDOW_OBSERVER_DISPOSABLE -ceq '1'
+$repeat=$env:WINDOW_RELAUNCH_DISPOSABLE -ceq '1'
+if($repeat -and !$visible){throw 'Repeat launch requires the window probe.'}
 if($visible -and ($Resident -or $InstallOnly -or $Diagnostic -or $Discovery)){throw 'Window checks run separately.'}
 $app=$null
 try {
@@ -29,6 +31,7 @@ try {
     if($Resident){$sources+='resident.cs'}
     if($joint){$sources+='joint.cs'}
     if($visible){$sources+='visible-window.cs'}
+    if($repeat){$sources+='graceful-close.cs'}
     Add-Type -TypeDefinition (($sources | ForEach-Object {Get-Content -LiteralPath $_ -Raw}) -join [Environment]::NewLine)
     if($Diagnostic){. ./diagnostic-functions.ps1}
     if($visible){[SavrionTrial.WindowObserver]::RequireHosted()}
@@ -99,8 +102,37 @@ try {
         Write-Output ('FOLDER '+($inventory | ConvertTo-Json -Compress))
         return
     }
+    if($repeat){
+        $state='prelaunch inventory'
+        . ./install-tree.ps1
+        $before=Read-InstallTree $dest
+        $payload=@($exe)
+        if($Product -ne 'savrion'){$payload+=Join-Path $dest 'resources/app.asar'}
+        $original=(Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash -join ','
+    }
     $state='launch'
     $app=[SavrionTrial.Launch]::new($exe,($Discovery -and $Product -eq 'savrion'),($Discovery -and $Product -ne 'savrion'))
+    if($repeat){
+        $state='close eligibility'
+        $gate=[SavrionTrial.WindowObserver]::ObserveThenClose($app)
+        $data=[ordered]@{schema='close-v1';product=$Product;version=$row.tag;os=[Environment]::OSVersion.Version.ToString()
+            comparable=$false;first=$gate.Trial;close=$gate.Outcome;second=$null}
+        if($gate.Drained){
+            $app.Dispose()
+            $app=$null
+            $state='version recheck'
+            $null=Compare-InstallScans $before (Read-InstallTree $dest)
+            if(((Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash -join ',') -cne $original){throw 'payload changed'}
+            $state='repeat observation'
+            $app=[SavrionTrial.Launch]::new($exe)
+            $data.second=[SavrionTrial.WindowObserver]::Observe($app)
+        }
+        Write-Output ('CLOSESCAN '+($data|ConvertTo-Json -Compress -Depth 6))
+        if($gate.Outcome -notin 'drained','incomplete','ineligible'){throw 'unexpected close result'}
+        if($gate.Drained -and ($data.second.Outcome -ne 'observed' -or $data.second.Cutoff -or
+            $null -eq $data.second.ConfirmedMs)){throw 'unconfirmed repeat'}
+        return
+    }
     if($visible){
         $state='window observation'
         $report=[SavrionTrial.WindowObserver]::Observe($app)

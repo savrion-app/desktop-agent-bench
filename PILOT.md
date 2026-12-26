@@ -81,3 +81,11 @@ The first two trials required fixed membership for the whole minute. The third u
 Use the PILOT or JOBPILOT line to inspect each run. Keep failed attempts. Neither a successful workflow nor valid counters demonstrate equivalent work. See [the comparison requirements](COMPARISON.md).
 
 Run `node pilot-report.mjs observation.json` on a saved PILOT line. Exit 0 means complete counters, 2 means recorded failure, and 1 means invalid input. The report withholds metrics for failures.
+
+## Repeat launch after a normal window close
+
+Select visible = close-fixture to test only the four synthetic exit cases. Select visible = repeat to require those controls on every disposable runner before trying the pinned products. This mode hashes installed payloads before both launches, warming file caches. Keep its first window timings separate from the ordinary visible probe.
+
+The probe sends one close request only to the same continuously observed eligible root window after a fresh identity check. Posting a request and checking ownership are separate operations. This experiment is confined to disposable jobs. It does not choose quit from a tray, dismiss prompts or treat a hidden window as an exit.
+
+Read CLOSESCAN. Only drained permits a second launch. The original process must exit with code zero and its job must stay empty with unchanged lifetime membership for 250 ms inside ten seconds. The install tree metadata, executable SHA-256 and Electron app.asar SHA-256 where applicable must match before restarting. Incomplete means the exit criteria were not met in time. Ineligible means the observation did not qualify for the close request. Both leave second null. A successful job can record either outcome. A zero exit cannot prove the profile finished writing. Window timings do not establish typing readiness.
