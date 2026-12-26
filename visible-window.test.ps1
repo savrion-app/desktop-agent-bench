@@ -31,6 +31,18 @@ namespace SavrionTrial {
             Assert(phases.R.Milestones.OffscreenMs==61 && phases.R.Milestones.OnscreenMs==null);
             phases.Sample(80,81,Set(yes));
             Assert(phases.R.Milestones.OnscreenMs==81 && phases.R.Milestones.AnyMs==21);
+            Assert(phases.R.Milestones.FirstCandidateHiddenMs==21);
+            var split=new WindowTrace(1);
+            var other=Good(2); other.Visible=false;
+            var foreign=Good(1,2); foreign.Visible=false;
+            var helper=Good(3); helper.Tool=true;
+            split.Sample(0,1,Set(other,foreign,helper));
+            Assert(split.R.Milestones.ToolMs==1 && split.R.Milestones.OwnedMs==null);
+            helper.Tool=false; helper.Owned=true; helper.Child=true;
+            split.Sample(20,21,Set(helper));
+            Assert(split.R.Milestones.ChildMs==21 && split.R.Milestones.OwnedMs==21);
+            split.Sample(40,41,Set(yes));
+            Assert(split.R.Milestones.FirstCandidateHiddenMs==null && split.R.FirstObservedMs==41);
             Assert(yes.Eligible);
             var no=yes; no.Child=true; Assert(!no.Eligible);
             no=yes; no.Tool=true; Assert(!no.Eligible);

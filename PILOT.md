@@ -10,6 +10,8 @@ This is a window detection diagnostic. It cannot prove the screen has painted, i
 
 The optional Milestones object records the first completed scan meeting each successive filter on any root-process window. OffscreenMs and OnscreenMs distinguish nonempty client rectangles by monitor intersection. Different handles can supply different markers. A time gap between markers cannot prove a particular window moved. Null means the condition was never observed.
 
+ToolMs, OwnedMs and ChildMs record the first visible non-minimized root-process windows with those exclusions. FirstCandidateHiddenMs records the earliest hidden sighting of the same numeric handle in the root process as the first unambiguous eligible candidate. Handles may be reused. No handle or title is exported. A hidden sighting does not identify what work was happening before the window appeared.
+
 ## Private resident memory
 
 The [first one-minute observation](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51868369949) showed falling memory use during the measurement. To study this, select `extended` with `resident` and `server2025`. After the same 150-second wait, the pilot takes 60 samples spaced five seconds apart. The reader reports the median of each successive group of 12 observations in order. Report all five windows. A flat tail alone does not establish an idle screen. The reader rejects mixing this schedule with the one-second series.

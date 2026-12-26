@@ -14,6 +14,7 @@ namespace SavrionTrial {
     }
 
     public sealed class RootMilestones {
+        public double? ToolMs, OwnedMs, ChildMs, FirstCandidateHiddenMs;
         public double? AnyMs, VisibleMs, NotMinimizedMs, TopLevelMs, UncloakedMs, NonemptyMs, OffscreenMs, OnscreenMs;
         internal void Visit(WindowInfo w, double ms) {
             AnyMs??=ms;
@@ -21,6 +22,9 @@ namespace SavrionTrial {
             VisibleMs??=ms;
             if(w.Iconic) return;
             NotMinimizedMs??=ms;
+            if(w.Tool) ToolMs??=ms;
+            if(w.Owned) OwnedMs??=ms;
+            if(w.Child) ChildMs??=ms;
             if(w.Child || w.Owned || w.Tool) return;
             TopLevelMs??=ms;
             if(w.Cloaked) return;
@@ -66,6 +70,9 @@ namespace SavrionTrial {
             if(pid==0) throw new ArgumentException();
             root=pid;
         }
+        // A prior hidden sighting is evidence about a numeric handle only.
+        // A handle can be recycled, including inside the same process.
+        readonly Dictionary<long,double> hidden=new();
         internal bool Sample(double begin,double end,List<WindowInfo> windows) {
             if(!double.IsFinite(begin) || !double.IsFinite(end) || begin<R.LastEndMs ||
                 end<begin || R.Outcome!="pending") throw new ArgumentException();
@@ -83,6 +90,7 @@ namespace SavrionTrial {
             else {
                 foreach(var w in windows) {
                     if(w.Pid==root) R.Milestones.Visit(w,end);
+                    if(first==0 && w.Pid==root && !w.Visible) hidden.TryAdd(w.Key,end);
                     if(!w.Eligible) continue;
                     if(w.Pid!=root) { R.ChildEligible=true; continue; }
                     count++;
@@ -99,6 +107,8 @@ namespace SavrionTrial {
             if(count==1) {
                 if(first==0) {
                     first=sole;
+                    if(hidden.TryGetValue(sole,out var seen)) R.Milestones.FirstCandidateHiddenMs=seen;
+                    hidden.Clear();
                     R.FirstStartMs=begin;
                     R.FirstObservedMs=end;
                     R.FirstScanPositive=R.Scans==1;
