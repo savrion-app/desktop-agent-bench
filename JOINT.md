@@ -25,4 +25,8 @@ The product entry point runs the EX2 control before timing and checks the same n
 
 Preserve CpuTicks100ns as a decimal string. Divide the summed ticks by 10000 for CPU milliseconds. Divide by summed ElapsedMs and by the reported logical processor count for a fraction of machine capacity. ScanMs is endpoint width. Keep working set in bytes and label any MiB conversion. A changed reported processor count, invalid identity, unstable scan, invalid EX2 reading or failed timing check withholds both metrics. ProcessorCount does not independently verify effective CPU allocation. A conservative interval check allows the endpoint scan width when screening implausible CPU time.
 
-A future exporter and validator must use a separate job-joint-ws-cpu-v1 schema, preserve fixed failure reasons and exclude process IDs, paths and raw errors. Never treat a successful read as proof of idle state, readiness or comparability.
+The exporter and validator must use a separate job-joint-ws-cpu-v1 schema, preserve fixed failure reasons and exclude process IDs, paths and raw errors. Never treat a successful read as proof of idle state, readiness or comparability.
+
+## Product trial
+
+Enable joint, server2025, resident and extended in the manual Windows pilot. Each isolated runner must pass the native control before downloading its pinned installer. After 150 seconds of settling, the joint collector takes the place of the memory-only observer for 60 five-second intervals. Look for one JOBJOINT line per product. The desktop state is unverified. Report these as separate first-run observations, without ranking. A missing or failed record invalidates a complete three-product batch.

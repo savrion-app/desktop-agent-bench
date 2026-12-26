@@ -8,6 +8,8 @@ if(!$IsWindows -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
    $env:GITHUB_EVENT_NAME -ne 'workflow_dispatch' -or $env:GITHUB_REF -ne 'refs/heads/main'){
     throw 'Only run this pilot in the manual public hosted workflow.'
 }
+$joint=$env:JOINT -ceq 'true'
+if($joint -and !$Extended){throw 'Joint mode requires extended resident.'}
 $state='setup'
 $visible=$env:WINDOW_OBSERVER_DISPOSABLE -ceq '1'
 if($visible -and ($Resident -or $InstallOnly -or $Diagnostic -or $Discovery)){throw 'Window checks run separately.'}
@@ -25,6 +27,7 @@ try {
     $sources=@('windows-fast.cs','job-launch.cs')
     if($Diagnostic){$sources+=@('diagnostic-cpu.cs','diagnostic-bridge.cs')}
     if($Resident){$sources+='resident.cs'}
+    if($joint){$sources+='joint.cs'}
     if($visible){$sources+='visible-window.cs'}
     Add-Type -TypeDefinition (($sources | ForEach-Object {Get-Content -LiteralPath $_ -Raw}) -join [Environment]::NewLine)
     if($Diagnostic){. ./diagnostic-functions.ps1}
@@ -159,6 +162,11 @@ try {
         return
     }
     if($Resident){
+        if($joint){
+            $state='joint CPU and private working set'
+            & ./joint-product.ps1 -Launch $app -Product $Product -Version $row.tag -MeasuredWindow $measuredWindow -Extended
+            return
+        }
         $state='private working set'
         $period=if($Extended){5000}else{1000}
         $trial=[SavrionTrial.ResidentObserver]::Observe($app,60,$period)
