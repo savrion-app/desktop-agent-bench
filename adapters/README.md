@@ -5,3 +5,9 @@ This [patch](savrion-0.2.0.patch) targets [ADEMark at eb03592](https://github.co
 The [manual check](../.github/workflows/adapter-check.yml) runs four registry tests on both platforms and two additional CLI tests on macOS using pinned Bun archives. The CLI imports a macOS system library. Selecting registry_only checks just the portable subset on Linux. It never submits a change upstream. Passing only shows the draft can be listed locally. It supplies no calibrated profile, gate or benchmark score.
 
 Do not run a reset with this draft. Data paths, update state, window geometry, thread switching and process membership require validation in a dedicated Mac account. Follow [upstream instructions](https://github.com/zqkra/ademark/blob/eb03592b4bd622a1a50d0f75c0cb9a7fd17ea2e6/CONTRIBUTING.md) for calibration, the full test suite and review before any submission.
+
+## Check the release before calibration
+
+Run `python3 -I adapters/check-release.py` from the toolkit root to verify the pinned [Apple Silicon archive](https://github.com/savrion-app/savrion/releases/tag/v0.2.0) in memory. It checks the archive digest, bundle fields, Mach-O architecture and main executable. No files are extracted or launched.
+
+The main executable in that tarball has SHA-256 `d1f6ed49cadd63dd9805ee93e05ac9fe15188a71f10fdba2dce67a2decd7eda0`. On the calibration Mac, independently run `shasum -a 256 /Applications/Savrion.app/Contents/MacOS/savrion`. Investigate differences before testing. Use the actual installed executable for the profile. The DMG and archive hashes describe different files.

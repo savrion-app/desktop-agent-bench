@@ -30,3 +30,9 @@ The exporter and validator must use a separate job-joint-ws-cpu-v1 schema, prese
 ## Product trial
 
 Enable joint, server2025, resident and extended in the manual Windows pilot. Each isolated runner must pass the native control before downloading its pinned installer. After 150 seconds of settling, the joint collector takes the place of the memory-only observer for 60 five-second intervals. Look for one JOBJOINT line per product. The desktop state is unverified. Report these as separate first-run observations, without ranking. A missing or failed record invalidates a complete three-product batch.
+
+## Read one batch
+
+Copy the three JOBJOINT lines from one workflow attempt without log prefixes into a UTF-8 file. Run `node joint.mjs observations.txt` or pipe those lines to `node joint.mjs -`. The reader checks the build identifiers, timing, counter limits and roster changes. It cannot verify the origin of pasted lines. Keep the workflow link and commit with the results.
+
+Each product has a whole-session summary and five successive 12-interval summaries. CPU percent uses total CPU time divided by total elapsed time and reported logical processor count, multiplied by 100. Private resident RAM uses the median of endpoint byte counts. Zero CPU intervals can reflect counter precision. Exit 1 indicates invalid input. Exit 2 indicates a reported failure and withholds the affected measurements.
