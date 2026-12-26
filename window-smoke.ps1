@@ -1,4 +1,4 @@
-param([switch]$Close)
+param([switch]$Close,[switch]$Memory)
 $ErrorActionPreference='Stop'
 if (-not $IsWindows -or [IntPtr]::Size -ne 8 -or -not [Environment]::UserInteractive -or
     $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:GITHUB_ACTIONS -cne 'true' -or
@@ -16,6 +16,7 @@ try {
     if($Close){
         if($env:WINDOW_RELAUNCH_DISPOSABLE -cne '1'){throw 'Missing opt-in'}
         $files+='graceful-close.cs'
+        if($Memory){$files+=@('resident.cs','after-close.cs')}
         $fixture='close-fixture.cs'
     }
     $source=($files | ForEach-Object {
@@ -23,6 +24,7 @@ try {
     }) -join [Environment]::NewLine
     Add-Type -TypeDefinition $source
     [SavrionTrial.WindowObserver]::RequireHosted()
+    if($Memory){$null=[SavrionTrial.JobSource]::RequireEx2()}
     $dir=Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString('N'))
     $null=New-Item -ItemType Directory -Path $dir
     $exe=Join-Path $dir 'fixture.exe'
@@ -52,6 +54,12 @@ try {
             $states=@{hide='hidden';ignore='eligible';linger='root-exited'}
             if($mode -ne 'exit' -and ($gate.AfterTimeout.OriginalWindow -cne $states[$mode] -or
                 $gate.AfterTimeout.ActiveProcesses -lt 1)){throw 'Unexpected timeout state'}
+            if($Memory){
+                $reading=[SavrionTrial.AfterClose]::Capture($run,$gate,10)
+                $reading | ConvertTo-Json -Compress
+                if(($reading.PrivateResidentBytes -eq 0) -ne ($mode -eq 'exit') -or
+                    $reading.RootRunning -ne ($mode -in 'ignore','hide')){throw 'Wrong memory state'}
+            }
             if($gate.Outcome -cne $expected -or
                 [IO.File]::ReadAllText((Join-Path $dir 'requested')) -cne $mode -or
                 $run.Root.HasExited -ne ($mode -in 'exit','linger')){throw 'Wrong outcome'}

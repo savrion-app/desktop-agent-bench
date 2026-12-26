@@ -4,6 +4,7 @@ namespace SavrionTrial {
         public WindowReport Trial { get; internal set; }
         public WindowReport Recheck { get; internal set; }
         public double? RecheckStartMs { get; internal set; }
+        internal double? RequestMs;
         public CloseState AfterTimeout { get; internal set; }
         public string Outcome { get; internal set; }
         public bool Drained => Outcome=="drained";
@@ -152,7 +153,11 @@ namespace SavrionTrial {
                         return result;
                     }
                 }
-                result.Outcome=CloseOnce(result.Recheck??result.Trial,key,()=>RequestClose(app,handle,key),
+                result.Outcome=CloseOnce(result.Recheck??result.Trial,key,()=>{
+                    if(!RequestClose(app,handle,key)) return false;
+                    result.RequestMs=app.Clock.Elapsed.TotalMilliseconds;
+                    return true;
+                },
                     ()=>app.Root.HasExited ? app.Root.ExitCode : (int?)null,
                     app.Source.Members,()=>app.Clock.ElapsedMilliseconds,()=>Thread.Sleep(50));
                 if(result.Outcome=="incomplete") result.AfterTimeout=AfterTimeout(app,key);

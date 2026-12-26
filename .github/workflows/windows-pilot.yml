@@ -10,7 +10,7 @@ on:
         description: Check window visibility on a disposable desktop before optional launch timing
         type: choice
         default: 'off'
-        options: ['off', 'fixture', 'products', 'close-fixture', 'repeat']
+        options: ['off', 'fixture', 'products', 'close-fixture', 'repeat', 'after-close']
       extended:
         description: With resident and server2025, sample every five seconds for five minutes
         type: boolean
@@ -57,6 +57,7 @@ jobs:
       - name: Validate pilot settings
         shell: pwsh
         run: |
+          if ('${{ inputs.visible == 'after-close' && !inputs.server2025 }}' -eq 'true') { throw 'Post-close memory requires Server 2025.' }
           if ('${{ inputs.joint && !(inputs.server2025 && (inputs.smoke || (inputs.resident && inputs.extended))) }}' -eq 'true') { throw 'Use Server 2025 with smoke or extended resident for joint observations.' }
           if ('${{ inputs.extended && !(inputs.resident && inputs.server2025) }}' -eq 'true') { throw 'Extended requires resident on Server 2025.' }
           if ('${{ inputs.visible != 'off' && (inputs.resident || inputs.smoke || inputs.discovery || inputs.folder || inputs.diagnostic) }}' -eq 'true') { throw 'Window checks run separately.' }
@@ -67,12 +68,12 @@ jobs:
         shell: pwsh
         run: ./window-smoke.ps1
       - name: Check normal close, ignored close, hidden window and lingering child
-        if: inputs.visible == 'close-fixture' || inputs.visible == 'repeat'
+        if: inputs.visible == 'close-fixture' || inputs.visible == 'repeat' || inputs.visible == 'after-close'
         shell: pwsh
         env:
           WINDOW_OBSERVER_DISPOSABLE: '1'
           WINDOW_RELAUNCH_DISPOSABLE: '1'
-        run: ./window-smoke.ps1 -Close
+        run: ./window-smoke.ps1 -Close -Memory:('${{ inputs.visible == 'after-close' }}' -eq 'true')
       - name: Require EX2 touch and release on this runner
         if: inputs.resident || inputs.smoke || (inputs.server2025 && inputs.visible == 'off')
         shell: pwsh
@@ -97,9 +98,10 @@ jobs:
           DISCOVERY_ONLY: ${{ inputs.discovery }}
           DIAGNOSTIC_ONLY: ${{ inputs.diagnostic }}
           INSTALL_ONLY: ${{ inputs.folder }}
+          AFTER_CLOSE: ${{ inputs.visible == 'after-close' && '1' || '0' }}
           RESIDENT_ONLY: ${{ inputs.resident }}
-          WINDOW_RELAUNCH_DISPOSABLE: ${{ inputs.visible == 'repeat' && '1' || '0' }}
+          WINDOW_RELAUNCH_DISPOSABLE: ${{ (inputs.visible == 'repeat' || inputs.visible == 'after-close') && '1' || '0' }}
           JOINT: ${{ inputs.joint }}
           EXTENDED: ${{ inputs.extended }}
-          WINDOW_OBSERVER_DISPOSABLE: ${{ (inputs.visible == 'products' || inputs.visible == 'repeat') && '1' || '0' }}
+          WINDOW_OBSERVER_DISPOSABLE: ${{ (inputs.visible == 'products' || inputs.visible == 'repeat' || inputs.visible == 'after-close') && '1' || '0' }}
         run: ./pilot.ps1 -Product ${{ matrix.product }} -Discovery:($env:DISCOVERY_ONLY -eq 'true') -Diagnostic:($env:DIAGNOSTIC_ONLY -eq 'true') -InstallOnly:($env:INSTALL_ONLY -eq 'true') -Resident:($env:RESIDENT_ONLY -eq 'true') -Extended:($env:EXTENDED -eq 'true')
