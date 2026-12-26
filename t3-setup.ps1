@@ -40,6 +40,26 @@ public static class SetupWindow {
                 if($pidValue -isnot [int]){exit 3612}
                 if($pidValue -eq $Owner){continue}
                 $fw=$n.GetCurrentPropertyValue($type::FrameworkIdProperty,$true)
+                if($fw -eq 'Win32'){
+                    $kinds=@('TitleBar','Button','Pane','Window','MenuBar','Menu','MenuItem','ToolTip','Text','Custom','ScrollBar','Edit','Document')
+                    $kind=[array]::IndexOf($kinds,$n.Current.ControlType.ProgrammaticName.Split('.')[-1])
+                    if($kind -lt 0){$kind=$kinds.Count}
+                    $cursor=$n
+                    $inside=$false
+                    $direct=$false
+                    for($depth=0;$depth -lt 48;$depth++){
+                        $cursor=$tree.GetParent($cursor)
+                        if(!$cursor){exit 5201}
+                        if(($cursor.GetRuntimeId() -join ',') -ceq $initial){
+                            $direct=$depth -eq 0
+                            $bounds=$n.Current.BoundingRectangle
+                            $hidden=$n.Current.IsOffscreen -or $bounds.IsEmpty -or $bounds.Width -le 0 -or $bounds.Height -le 0
+                            exit (5300+32*$kind+16*[int]$inside+8*[int]$direct+4*[int]$hidden+2*[int]$n.Current.IsKeyboardFocusable+[int]($pidValue -eq 0))
+                        }
+                        if($cursor.Current.ControlType.ProgrammaticName -eq 'ControlType.Document'){$inside=$true}
+                    }
+                    exit 5201
+                }
                 $category=if($fw -isnot [string] -or !$fw){0}elseif($fw -eq 'Win32'){1}elseif($fw -eq 'Chrome'){2}elseif($fw -eq 'XAML'){3}else{4}
                 $control=$n.GetCurrentPropertyValue($type::IsControlElementProperty,$true)
                 $away=$n.GetCurrentPropertyValue($type::IsOffscreenProperty,$true)
