@@ -29,13 +29,16 @@ public static class SetupWindow {
            [SetupWindow]::GetLastActivePopup([IntPtr]$Window).ToInt64() -ne $Window -or
            $process.HasExited -or $process.MainWindowHandle.ToInt64() -ne $Window){throw 'owner'}
     }
-    function Read-Step([int]$step){
+    function Read-Step([int]$step,[bool]$allowEmpty){
         Check-Owner
         $root=[Windows.Automation.AutomationElement]::FromHandle([IntPtr]$Window)
         $rootId=Identity $root
         if($rootId -cne $initial -or !$root.Current.IsEnabled -or $root.Current.IsOffscreen){throw 'root'}
         $nodes=$root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
-        if(!$nodes.Count){throw 'nodes'}
+        if(!$nodes.Count){
+            if($allowEmpty){return $null}
+            throw 'nodes'
+        }
         if($nodes.Count -gt 4000){exit (3300+$step)}
         if(!$step){
             $panel=Get-T3PanelEvidence $root $nodes $Owner
@@ -184,21 +187,20 @@ public static class SetupWindow {
     $initial=Identity $startRoot
     # Electron can initially expose only the outer window. Wait for descendants
     # before the two strict observations. No action is retried.
-    for($attempt=0;$attempt -lt 6;$attempt++){
-        Check-Owner
-        $startRoot=[Windows.Automation.AutomationElement]::FromHandle([IntPtr]$Window)
-        if((Identity $startRoot) -cne $initial){throw 'root'}
-        $count=$startRoot.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition).Count
-        if($count -gt 4000){exit 3300}
-        Start-Sleep -Seconds 3
-        if($count -gt 0){break}
-    }
     $i=$StepIndex
     $stage=21+3*$i
-    $a=Read-Step $i
+    Check-Owner
+    $count=$startRoot.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition).Count
+    if($count -gt 4000){exit 3300}
+    for($attempt=0;$attempt -lt 6;$attempt++){
+        Start-Sleep -Seconds 3
+        $a=Read-Step $i $true
+        if($null -ne $a){break}
+    }
+    if($null -eq $a){throw 'nodes'}
     Start-Sleep -Milliseconds 650
     $stage++
-    $b=Read-Step $i
+    $b=Read-Step $i $false
     if($a.Identity -cne $b.Identity){throw 'unstable'}
     if($i -eq 3){if($b.Writable){exit 0}else{exit 3408}}
     if($i -eq 2 -and !$scratchMode){if($b.Scratch){exit 0}else{exit 29}}
