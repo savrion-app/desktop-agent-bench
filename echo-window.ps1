@@ -1,4 +1,4 @@
-param([long]$Window,[int]$Owner)
+param([long]$Window,[int]$Owner,[ValidateRange(0,5)][int]$Lane=0)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 if($env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or
@@ -11,6 +11,11 @@ try{
     . "$PSScriptRoot/draft-focus.ps1"
     $answer='Synthetic lane one is ready'
     $marker='say: Synthetic lane one is ready'
+    if($Lane){
+        if($env:SAV_FIVE -cne '1'){exit 10}
+        . "$PSScriptRoot/five-fixture.ps1"
+        $marker=Get-LaneMarker $Lane
+    }
     function Get-Key($node){
         $key=$node.GetRuntimeId() -join ','
         if(!$key){throw 'key'}
@@ -41,7 +46,7 @@ try{
                 if($c.Name -cne 'New chat' -or !$c.IsEnabled -or !$c.IsKeyboardFocusable){throw 'edit'}
                 $tag='editor'
             }
-            if($kind -eq 'Text' -and $c.Name -ceq 'What do you want to work on?'){$tag='heading'}
+            if($Lane -le 1 -and $kind -eq 'Text' -and $c.Name -ceq 'What do you want to work on?'){$tag='heading'}
             if($kind -eq 'Button'){
                 if($c.Name -ceq 'Folder: No folder'){$tag='folder'}
                 if($c.Name -clike 'Model: *'){
@@ -58,7 +63,9 @@ try{
         if($result){return ($question -ge 1 -and $reply -eq 1)}
         $ids=@(Get-Key $root)
         $walker=[Windows.Automation.TreeWalker]::RawViewWalker
-        foreach($k in 'doc','editor','heading','folder','recording','send'){
+        $required=@('doc','editor','folder','recording','send')
+        if($Lane -le 1){$required+='heading'}
+        foreach($k in $required){
             if(!$found.ContainsKey($k)){throw 'missing'}
             $cursor=$found[$k]
             $ids+=Get-Key $cursor
@@ -75,6 +82,35 @@ try{
         if($value.Current.IsReadOnly -or !$value.Current.Value.Equals($expected) -or
            (Read-DraftFocus $found.editor $Window $Owner) -cne 'F'){throw 'value'}
         return @{identity=$ids -join '|';pattern=$value;button=$found.send}
+    }
+    if($Lane -gt 1){
+        $stage=30
+        function Read-NewTask {
+            $r=[Windows.Automation.AutomationElement]::FromHandle([IntPtr]$Window)
+            if($r.Current.ProcessId -ne $Owner -or $r.Current.IsOffscreen -or !$r.Current.IsEnabled){throw 'owner'}
+            $nodes=$r.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
+            if(!$nodes.Count -or $nodes.Count -gt 4000){throw 'tree'}
+            $new=$null
+            foreach($n in $nodes){
+                $c=$n.Current
+                if($c.IsPassword){throw 'private'}
+                if($c.IsOffscreen){continue}
+                $k=$c.ControlType.ProgrammaticName.Split('.')[-1]
+                if($k -in 'Menu','Window','Dialog','AlertDialog'){throw 'overlay'}
+                if($k -eq 'Button' -and $c.Name -cmatch '^New task( Ctrl[ +]?N)?$'){
+                    if($new -or !$c.IsEnabled -or !$c.IsKeyboardFocusable){throw 'button'}
+                    $new=$n
+                }
+            }
+            if(!$new){exit 31}
+            return $new
+        }
+        $old=Get-Key (Read-NewTask)
+        Start-Sleep -Milliseconds 300
+        $new=Read-NewTask
+        if((Get-Key $new) -cne $old -or ![DraftWindow]::Active([IntPtr]$Window,$Owner)){throw 'changed'}
+        $new.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Milliseconds 750
     }
     $stage=21
     $first=Read-Echo '' $false
@@ -94,6 +130,7 @@ try{
     $action=$ready.button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
     if(![DraftWindow]::Active([IntPtr]$Window,$Owner) -or !$ready.pattern.Current.Value.Equals($marker)){throw 'changed'}
     $action.Invoke()
+    if($Lane){Write-Output 'lane-dispatched';exit 0}
     $stage=27
     for($i=0;$i -lt 16;$i++){
         Start-Sleep -Milliseconds 600

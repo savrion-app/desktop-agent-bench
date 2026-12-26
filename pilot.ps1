@@ -96,8 +96,8 @@ try {
     $state='compile'
     $sources=@('windows-fast.cs','job-launch.cs')
     if($Diagnostic){$sources+=@('diagnostic-cpu.cs','diagnostic-bridge.cs')}
-    if($Resident -or $draftIdle){$sources+='resident.cs'}
-    if($joint -or $draftIdle){$sources+='joint.cs'}
+    if($Resident -or $draftIdle -or $env:SAV_FIVE -ceq '1'){$sources+='resident.cs'}
+    if($joint -or $draftIdle -or $env:SAV_FIVE -ceq '1'){$sources+='joint.cs'}
     if($visible){$sources+='visible-window.cs'}
     if($startup){$sources+=@('diagnostic-cpu.cs','diagnostic-bridge.cs','startup-members.cs')}
     if($repeat -or $returnDraft){$sources+='graceful-close.cs'}
@@ -105,7 +105,7 @@ try {
     Add-Type -TypeDefinition (($sources | ForEach-Object {Get-Content -LiteralPath $_ -Raw}) -join [Environment]::NewLine)
     if($Diagnostic){. ./diagnostic-functions.ps1}
     if($visible){[SavrionTrial.WindowObserver]::RequireHosted()}
-    if($Resident -or $afterClose -or $draftIdle -or $returnDraft){
+    if($Resident -or $afterClose -or $draftIdle -or $returnDraft -or $env:SAV_FIVE -ceq '1'){
         $state='EX2 smoke'
         $null=[SavrionTrial.JobSource]::RequireEx2()
     }
@@ -256,6 +256,61 @@ try {
             if($members.Count -ne 1){throw 'engine'}
             $null=$app.Source.Read($members[0].ProcessId)
             $state='replay surface'
+            if($env:SAV_FIVE -ceq '1'){
+                . ./five-fixture.ps1
+                $laneMap=@{}
+                foreach($lane in 1..5){
+                    $state="lane $lane identity"
+                    $app.Root.Refresh()
+                    if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window -or $members[0].ProcessId -notin $app.Source.Members().Ids){throw 'changed'}
+                    $state="lane $lane dispatch"
+                    $dispatch=& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ./echo-window.ps1 -Window $window -Owner $app.Root.Id -Lane $lane 2>$null
+                    $resultCode=$LASTEXITCODE
+                    if($resultCode -in (20..39)){$state="lane $lane guard $resultCode"}
+                    if($resultCode -ne 0 -or $dispatch -cne 'lane-dispatched'){throw 'lane'}
+                    $state="lane $lane evidence"
+                    $active=$false
+                    for($pass=0;$pass -lt 12;$pass++){
+                        Start-Sleep -Milliseconds 400
+                        try{
+                            $chats=@(Read-FixtureChats $dataPath)
+                            Confirm-Streams $chats $lane $false
+                            $active=$true
+                            break
+                        }catch{}
+                    }
+                    if(!$active){throw 'no active lane'}
+                    foreach($c in $chats){
+                        if($laneMap.ContainsKey($c.Lane) -and $laneMap[$c.Lane] -cne $c.Chat){throw 'chat'}
+                        $laneMap[$c.Lane]=$c.Chat
+                    }
+                }
+                $state='five replay measurement'
+                $trial=[SavrionTrial.JointObserver]::Observe($app,15,1000)
+                if(!$trial.Complete){throw 'measurement'}
+                $state='five still active'
+                $after=@(Read-FixtureChats $dataPath)
+                Confirm-Streams $after 5 $false
+                foreach($c in $after){if($laneMap[$c.Lane] -cne $c.Chat){throw 'chat'}}
+                $state='five replies'
+                $complete=$false
+                for($pass=0;$pass -lt 130;$pass++){
+                    Start-Sleep -Seconds 1
+                    try{
+                        $chats=@(Read-FixtureChats $dataPath)
+                        Confirm-Streams $chats 5 $true
+                        $complete=$true
+                        break
+                    }catch{}
+                }
+                if(!$complete){throw 'completion'}
+                foreach($c in $chats){if($laneMap[$c.Lane] -cne $c.Chat){throw 'chat'}}
+                $app.Root.Refresh()
+                if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window -or $members[0].ProcessId -notin $app.Source.Members().Ids){throw 'changed'}
+                $out=[ordered]@{schema='sav-five-v1';version=$row.tag;synthetic=$true;comparable=$false;verifiedReplies=5;trial=$trial}
+                Write-Output ('FIVETRIAL '+($out|ConvertTo-Json -Compress -Depth 6))
+                return
+            }
             if($env:SAV_ECHO -ceq '1'){
                 $state='scripted reply'
                 $evidence=& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ./echo-window.ps1 -Window $window -Owner $app.Root.Id 2>$null
