@@ -17,7 +17,8 @@ using System.Runtime.InteropServices;
 public static class SetupWindow {
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern IntPtr GetLastActivePopup(IntPtr hwnd);
-    [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hwnd, uint flag);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder name, int size);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
 }
 '@
@@ -32,64 +33,36 @@ public static class SetupWindow {
            [SetupWindow]::GetLastActivePopup([IntPtr]$Window).ToInt64() -ne $Window -or
            $process.HasExited -or $process.MainWindowHandle.ToInt64() -ne $Window){throw 'owner'}
     }
-    # Only a bounded category and flags can cross the helper boundary.
-    # Any mismatch still stops the probe before an action.
-    function Stop-ForeignNode($nodes){
+    function Confirm-RenderingPane($n,$foreignCount){
+        $c=$n.Current
+        $child=[IntPtr]$c.NativeWindowHandle
+        if($child -eq [IntPtr]::Zero -or $c.ProcessId -le 0 -or $c.ProcessId -eq $Owner){exit 3850}
+        [uint32]$nativeOwner=0
+        $className=[Text.StringBuilder]::new(128)
+        if(![SetupWindow]::GetClassName($child,$className,128)){exit 3851}
+        $native=[SetupWindow]::GetWindowThreadProcessId($child,[ref]$nativeOwner)
+        if(!$native -or $nativeOwner -ne $c.ProcessId){exit 3852}
+        $other=[Diagnostics.Process]::GetProcessById($c.ProcessId)
         try{
-            $type=[Windows.Automation.AutomationElement]
-            foreach($n in $nodes){
-                $pidValue=$n.GetCurrentPropertyValue($type::ProcessIdProperty,$true)
-                if($pidValue -isnot [int]){exit 3612}
-                if($pidValue -eq $Owner){continue}
-                $fw=$n.GetCurrentPropertyValue($type::FrameworkIdProperty,$true)
-                if($fw -eq 'Win32'){
-                    $kinds=@('TitleBar','Button','Pane','Window','MenuBar','Menu','MenuItem','ToolTip','Text','Custom','ScrollBar','Edit','Document')
-                    $kind=[array]::IndexOf($kinds,$n.Current.ControlType.ProgrammaticName.Split('.')[-1])
-                    if($kind -lt 0){$kind=$kinds.Count}
-                    $cursor=$n
-                    $inside=$false
-                    $direct=$false
-                    for($depth=0;$depth -lt 48;$depth++){
-                        $cursor=$tree.GetParent($cursor)
-                        if(!$cursor){exit 5201}
-                        if(($cursor.GetRuntimeId() -join ',') -ceq $initial){
-                            $direct=$depth -eq 0
-                            $bounds=$n.Current.BoundingRectangle
-                            $hidden=$n.Current.IsOffscreen -or $bounds.IsEmpty -or $bounds.Width -le 0 -or $bounds.Height -le 0
-                            if($direct -and $kind -eq 2 -and !$hidden -and !$n.Current.IsKeyboardFocusable){
-                                $classes=@('Intermediate D3D Window','Chrome_RenderWidgetHostHWND','Chrome_WidgetWin_0',
-                                  'Windows.UI.Composition.DesktopWindowContentBridge','Microsoft.UI.Content.DesktopChildSiteBridge',
-                                  'Windows.UI.Input.InputSite.WindowClass','DirectUIHWND','SysShadow')
-                                $classIndex=1+[array]::IndexOf($classes,$n.Current.ClassName)
-                                $inRoster=($env:T3_TRIAL_IDS -split ',') -ccontains ([string]$pidValue)
-                                $child=[IntPtr]$n.Current.NativeWindowHandle
-                                [uint32]$nativeOwner=0
-                                $native=$child -ne [IntPtr]::Zero -and [SetupWindow]::GetParent($child).ToInt64() -eq $Window -and
-                                    [SetupWindow]::GetWindowThreadProcessId($child,[ref]$nativeOwner) -ne 0 -and $nativeOwner -eq $pidValue
-                                $sameImage=$false
-                                if($inRoster){
-                                    $other=[Diagnostics.Process]::GetProcessById($pidValue)
-                                    try{$sameImage=$process.MainModule.FileName -ceq $other.MainModule.FileName}finally{$other.Dispose()}
-                                }
-                                $leaf=$null -eq $tree.GetFirstChild($n)
-                                exit (3700+16*$classIndex+8*[int]$inRoster+4*[int]$native+2*[int]$sameImage+[int]$leaf)
-                            }
-                            exit (5300+32*$kind+16*[int]$inside+8*[int]$direct+4*[int]$hidden+2*[int]$n.Current.IsKeyboardFocusable+[int]($pidValue -eq 0))
-                        }
-                        if($cursor.Current.ControlType.ProgrammaticName -eq 'ControlType.Document'){$inside=$true}
-                    }
-                    exit 5201
-                }
-                $category=if($fw -isnot [string] -or !$fw){0}elseif($fw -eq 'Win32'){1}elseif($fw -eq 'Chrome'){2}elseif($fw -eq 'XAML'){3}else{4}
-                $control=$n.GetCurrentPropertyValue($type::IsControlElementProperty,$true)
-                $away=$n.GetCurrentPropertyValue($type::IsOffscreenProperty,$true)
-                $focus=$n.GetCurrentPropertyValue($type::IsKeyboardFocusableProperty,$true)
-                $hwnd=$n.GetCurrentPropertyValue($type::NativeWindowHandleProperty,$true)
-                if($control -isnot [bool] -or $away -isnot [bool] -or $focus -isnot [bool] -or $hwnd -isnot [int]){exit (5200+$category)}
-                exit (5000+32*$category+16*[int]($pidValue -eq 0)+8*[int]$control+4*[int]$away+2*[int]$focus+[int]($hwnd -ne 0))
+            $birth=$other.StartTime.ToUniversalTime().ToFileTimeUtc()
+            $key="$nativeOwner/$birth"
+            if(($env:T3_TRIAL_BIRTHS -split ',') -cnotcontains $key){exit 3853}
+            $bounds=$c.BoundingRectangle
+            $facts=@{
+                kind=$c.ControlType.ProgrammaticName;framework=$c.FrameworkId;class=$c.ClassName;nativeClass=$className.ToString()
+                unique=$foreignCount -eq 1;direct=(Identity ($tree.GetParent($n))) -ceq $initial
+                nativeParent=[SetupWindow]::GetAncestor($child,1).ToInt64() -eq $Window
+                nativePid=$nativeOwner -eq $n.Current.ProcessId
+                visible=!$c.IsOffscreen -and !$bounds.IsEmpty -and $bounds.Width -gt 0 -and $bounds.Height -gt 0
+                leaf=$null -eq $tree.GetFirstChild($n)
+                passive=!$c.IsKeyboardFocusable -and !$c.IsPassword -and !$c.HasKeyboardFocus -and
+                    !$n.GetCurrentPropertyValue([Windows.Automation.AutomationElement]::IsInvokePatternAvailableProperty)
+                sameImage=$process.MainModule.FileName -ceq $other.MainModule.FileName
+                jobBirth=!$other.HasExited -and $birth -eq $other.StartTime.ToUniversalTime().ToFileTimeUtc()
             }
-        }catch{exit 3612}
-        exit 3612
+            if(!(Test-RenderingPane $facts)){exit 3854}
+            return "$key/$child"
+        }finally{$other.Dispose()}
     }
     function Read-Step([int]$step,[bool]$allowEmpty){
         Check-Owner
@@ -102,10 +75,23 @@ public static class SetupWindow {
             throw 'nodes'
         }
         if($nodes.Count -gt 4000){exit (3300+$step)}
+        $pane=$null
+        $owned=[Collections.Generic.List[object]]::new()
+        foreach($node in $nodes){
+            if($node.Current.ProcessId -eq $Owner){$owned.Add($node);continue}
+            if($null -ne $pane){exit 3855}
+            $pane=$node
+        }
+        $render='none'
+        if($null -ne $pane){
+            $render=Confirm-RenderingPane $pane ($nodes.Count-$owned.Count)
+            $nodes=$owned.ToArray()
+        }
+        if($null -eq $script:expectedRender){$script:expectedRender=$render}
+        if($script:expectedRender -cne $render){exit 3856}
         if(!$step){
             $failureCode=0
             $panel=Get-T3PanelEvidence $root $nodes $Owner -FailureCode ([ref]$failureCode)
-            if($failureCode -eq 3612){Stop-ForeignNode $nodes}
             if($failureCode){exit $failureCode}
             $code=3100
             foreach($key in 'complete','skipButton','uniqueSkipButton','visibleSkip','enabledSkip','focusableSkip',
@@ -253,6 +239,7 @@ public static class SetupWindow {
            $c.ControlType.ProgrammaticName -cne 'ControlType.Button' -or !$bounds.Equals($c.BoundingRectangle)){throw 'button'}
         return @{Identity=$fingerprint;Pattern=$pattern}
     }
+    $script:expectedRender=$null
     $process=[Diagnostics.Process]::GetProcessById($Owner)
     $startRoot=[Windows.Automation.AutomationElement]::FromHandle([IntPtr]$Window)
     $initial=Identity $startRoot

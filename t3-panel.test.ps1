@@ -1,5 +1,13 @@
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/t3-panel.ps1"
+$pane=@{kind='ControlType.Pane';framework='Win32';class='Intermediate D3D Window';nativeClass='Intermediate D3D Window';
+    unique=$true;direct=$true;nativeParent=$true;nativePid=$true;visible=$true;leaf=$true;passive=$true;sameImage=$true;jobBirth=$true}
+if(!(Test-RenderingPane $pane)){throw 'unexpected refusal'}
+foreach($k in $pane.Keys){
+    $altered=$pane.Clone()
+    $altered[$k]=if($pane[$k] -is [bool]){$false}else{'other'}
+    if(Test-RenderingPane $altered){throw 'unexpected allowance'}
+}
 function New-EvidenceNode($Id,$Kind,$Name,$Parent) {
     $node=[pscustomobject]@{
         Id=$Id; Parent=$Parent; Supported=$true

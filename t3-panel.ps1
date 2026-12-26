@@ -1,5 +1,14 @@
 # Read-only supplement for surface.ps1. The caller retains the runner
 # checks and owns the already captured root and descendant collection.
+function Test-RenderingPane($Facts){
+    if($Facts.kind -cne 'ControlType.Pane' -or $Facts.framework -cne 'Win32' -or
+       $Facts.class -cne 'Intermediate D3D Window' -or $Facts.nativeClass -cne 'Intermediate D3D Window'){return $false}
+    foreach($key in 'unique','direct','nativeParent','nativePid','visible','leaf','passive','sameImage','jobBirth'){
+        if($Facts[$key] -isnot [bool] -or !$Facts[$key]){return $false}
+    }
+    return $true
+}
+
 function Get-T3PanelEvidence {
     param($Root,$Nodes,$Owner,[ref]$FailureCode)
     if(!$FailureCode){$ignoredCode=0;$FailureCode=[ref]$ignoredCode}

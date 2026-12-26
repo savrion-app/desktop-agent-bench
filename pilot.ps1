@@ -250,8 +250,12 @@ try {
                 $probe.Arguments="-NoProfile -NonInteractive -File ./$helper -Window $window -Owner $($app.Root.Id)"
                 if($setupT3){
                     $probe.Arguments+=" -StepIndex $([Math]::Min($phase,$last))"
-                    # Diagnostic only. Never grant ownership from a PID snapshot.
-                    $probe.Environment['T3_TRIAL_IDS']=$app.Source.Members().Ids -join ','
+                    # Read verifies membership and retains each process handle until disposal.
+                    $births=foreach($memberId in $app.Source.Members().Ids){
+                        $born=$app.Source.Read($memberId).Born
+                        "$memberId/$born"
+                    }
+                    $probe.Environment['T3_TRIAL_BIRTHS']=$births -join ','
                 }
                 if($recheck){$probe.Arguments+=' -ReadOnly'}
                 $probe.UseShellExecute=$false
