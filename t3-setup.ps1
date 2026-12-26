@@ -55,7 +55,9 @@ public static class SetupWindow {
                 if($c.IsOffscreen -or $c.BoundingRectangle.IsEmpty -or $c.BoundingRectangle.Width -le 0 -or $c.BoundingRectangle.Height -le 0){continue}
                 if($kind -eq 'Document'){if($doc){exit 3401};$doc=Identity $n}
                 if($kind -eq 'Edit'){if($edit){exit 3402};$edit=$n}
-                if($kind -in 'Button','Text' -and $c.Name -in 'Skip for now','Start without an agent','Start without a project','What should we work on?'){exit 3403}
+                # DraftHeroHeadline and NoProjectsHero share the same question.
+                if($kind -in 'Button','Text' -and $c.Name -in 'Skip for now','Start without an agent','Start without a project',
+                    'Add a project, or start without one.','Add a project to start your first thread.'){exit 3403}
             }
             if(!$doc -or !$edit){exit 3404}
             $c=$edit.Current
