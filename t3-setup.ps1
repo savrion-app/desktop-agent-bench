@@ -78,7 +78,11 @@ public static class SetupWindow {
             $available=$edit.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern,[ref]$pattern)
             $writable=$available -and !$pattern.Current.IsReadOnly
             Check-Owner
-            return @{Identity=((Identity $edit)+'|'+($path -join '/')+"|$available|$writable");Writable=$writable}
+            $id=((Identity $edit)+'|'+($path -join '/')+"|$available|$writable")
+            $c=$edit.Current
+            if($c.IsPassword -or !$c.IsEnabled -or !$c.IsKeyboardFocusable -or $c.IsOffscreen -or
+                $c.Name -cne 'Message New thread' -or $c.ControlType.ProgrammaticName -cne 'ControlType.Edit'){exit 3409}
+            return @{Identity=$id;Writable=$writable;Safe=$writable;Pattern=$pattern}
         }
         $target=@('Skip for now','Start without an agent','Add project')[$step]
         $heading=@('Welcome to T3 Code','Set up your agents.','What should we work on?')[$step]
@@ -202,7 +206,21 @@ public static class SetupWindow {
     $stage++
     $b=Read-Step $i $false
     if($a.Identity -cne $b.Identity){throw 'unstable'}
-    if($i -eq 3){if($b.Writable){exit 0}else{exit 3408}}
+    if($i -eq 3){
+        if(!$b.Writable){exit 3408}
+        if($env:T3_MARKER -ceq '1'){
+            . "$PSScriptRoot/draft-cycle.ps1"
+            try{
+                $expectedEditor=$b.Identity
+                Test-DraftCycle {
+                    $snapshot=Read-Step 3 $false
+                    if($snapshot.Identity -cne $expectedEditor){throw 'changed'}
+                    $snapshot
+                } {Start-Sleep -Milliseconds 550}
+            }catch{exit 3410}
+        }
+        exit 0
+    }
     if($i -eq 2 -and !$scratchMode){if($b.Scratch){exit 0}else{exit 29}}
     $stage++
     $b.Pattern.Invoke()

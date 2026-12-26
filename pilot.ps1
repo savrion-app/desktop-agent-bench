@@ -38,6 +38,8 @@ $visible=$env:WINDOW_OBSERVER_DISPOSABLE -ceq '1'
 $draft=$env:DRAFT_CYCLE -ceq '1'
 $setupT3=$env:T3_SETUP -ceq '1'
 $scratchT3=$env:T3_SCRATCH -ceq '1'
+$markerT3=$env:T3_MARKER -ceq '1'
+if($markerT3 -and !$scratchT3){throw 'Wrong marker mode'}
 if($scratchT3 -and !$setupT3){throw 'Wrong scratch mode'}
 if($setupT3 -and (!$visible -or $Product -cne 't3' -or $env:WINDOW_RELAUNCH_DISPOSABLE -eq '1' -or
     $env:STARTUP_TRACE -cne 'none' -or $env:GITHUB_ACTIONS -cne 'true')){throw 'Wrong setup mode'}
@@ -243,7 +245,8 @@ try {
                 $app.Root.Refresh()
                 if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
             }
-            if($scratchT3){Write-Output 'T3SCRATCH stable Message New thread edit, writable ValuePattern, no input attempted'}
+            if($markerT3){Write-Output 'T3DRAFT scratch value retained and cleared, keyboard and persistence unverified'}
+            elseif($scratchT3){Write-Output 'T3SCRATCH stable Message New thread edit, writable ValuePattern, no input attempted'}
             elseif($setupT3){Write-Output "T3SETUP home observed, scratch option detected: $(!$noScratch)"}
             else{Write-Output 'DRAFT local value retained and cleared, keyboard and persistence unverified'}
         }
