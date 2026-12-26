@@ -1,5 +1,13 @@
 # Windows eligibility pilot
 
+## Private resident memory
+
+On the public Windows pilot workflow, select `server2025` and `smoke` to check the counters without installing products. Then use `server2025` and `resident` for a separate session per pinned app. The checks repeat on each fresh machine before downloading anything. Unsupported or ambiguous counters stop the job. The app process environment asks for telemetry opt-out through DO_NOT_TRACK and ORCA_TELEMETRY_DISABLED. These flags do not guarantee network isolation.
+
+The control commits 16 MiB, touches every page and releases it. Commitment must rise before touching, while private working set must rise on touch and drop on release, each within 4 MiB tolerance. A separate control verifies the sampler on two synthetic workers plus their console hosts.
+
+JOBPRIVATEWS records sum private resident bytes across validated Windows Job Object members at each of 60 sample endpoints. Shared pages, processes outside the job and short peaks between samples are outside the measure. A failed trial withholds the series. These sessions use different first-run screens. Do not rank the products or combine these results with private committed memory or earlier runs from other Windows builds.
+
 ## Install folder only
 
 Select only `folder` in the manual workflow to stop before the pilot launches the app. Each disposable runner checks the installer digest and version and scans the destination twice, two seconds apart. A FOLDER record requires matching file paths, lengths and modification times. Missing payloads, reparse points, observed auto-starts or changed files withhold the result. File names stay on the runner.

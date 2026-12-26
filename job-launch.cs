@@ -57,6 +57,8 @@ namespace SavrionTrial {
             }
             vars["PATH"] = Environment.SystemDirectory + ";" + Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             vars["ComSpec"] = Path.Combine(Environment.SystemDirectory,"cmd.exe");
+            vars["DO_NOT_TRACK"] = "1";
+            vars["ORCA_TELEMETRY_DISABLED"] = "1";
             if(webViewDiscovery) vars["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"]="--force-renderer-accessibility";
             var block = new StringBuilder();
             foreach (var pair in vars) block.Append(pair.Key).Append('=').Append(pair.Value).Append('\0');
