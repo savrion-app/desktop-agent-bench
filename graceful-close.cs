@@ -1,6 +1,8 @@
 // Append to the adapted observer in one assembly. Never accepts arbitrary PID or HWND via the public API.
 namespace SavrionTrial {
     public sealed class CloseReport {
+        internal long EditedWindow;
+        internal Launch EditedApp;
         public WindowReport Trial { get; internal set; }
         public WindowReport Recheck { get; internal set; }
         public double? RecheckStartMs { get; internal set; }
@@ -131,6 +133,29 @@ namespace SavrionTrial {
 
         public static CloseReport ObserveThenClose(Launch app,bool settled=false) =>
             CloseSession(app,settled,false);
+        internal static bool HiddenOnly(CloseState s) =>
+            s!=null && s.RootRunning && s.ActiveProcesses>0 && s.EligibleWindows==0 && s.OriginalWindow=="hidden";
+        public static bool CanReactivate(Launch app,CloseReport report) {
+            RequireHosted();
+            if(Environment.GetEnvironmentVariable("DRAFT_RETURN")!="1" ||
+               report.EditedApp!=app || report.EditedWindow<=65535 || report.Outcome!="incomplete" ||
+               !HiddenOnly(report.AfterTimeout) || app.Root.HasExited) return false;
+            app.Source.VerifyWindowRoot(app.Root.SafeHandle);
+            return HiddenOnly(AfterTimeout(app,report.EditedWindow));
+        }
+        public static WindowReport ObserveReactivation(Launch app,CloseReport report,Launch activation) {
+            RequireHosted();
+            if(Environment.GetEnvironmentVariable("DRAFT_RETURN")!="1" || report.EditedApp!=app ||
+               activation==null || activation==app || !activation.Clock.IsRunning ||
+               !HiddenOnly(report.AfterTimeout)) throw new InvalidOperationException();
+            var result=ObserveCore(app,out long key,false,activation.Clock);
+            if(key!=report.EditedWindow || result.Replaced || result.Ambiguous!=0 ||
+               result.ChildEligible || result.InitialContinuousAtFollowUp!=true ||
+               result.Cutoff || result.ConfirmedMs==null || result.Outcome!="observed")
+                throw new InvalidOperationException();
+            app.Source.VerifyWindowRoot(app.Root.SafeHandle);
+            return result;
+        }
         public static CloseReport CloseEditedDraft(Launch app) {
             if(Environment.GetEnvironmentVariable("DRAFT_RETURN")!="1") throw new InvalidOperationException();
             return CloseSession(app,false,true);
@@ -148,6 +173,7 @@ namespace SavrionTrial {
                 var expected=edited ? app.Root.MainWindowHandle.ToInt64() : 0L;
                 result.Trial=ObserveCore(app,out long key,edited);
                 if(edited && (expected!=key || !result.Trial.FirstScanPositive)) return result;
+                if(edited){result.EditedApp=app;result.EditedWindow=key;}
                 if(settled) {
                     while(app.Clock.ElapsedMilliseconds<30000) {
                         if(app.Root.HasExited) return result;

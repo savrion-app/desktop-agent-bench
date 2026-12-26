@@ -214,10 +214,10 @@ namespace SavrionTrial {
                 throw new InvalidOperationException("Disposable hosted workflow required.");
         }
         public static WindowReport Observe(Launch launch) => ObserveCore(launch,out _);
-        static WindowReport ObserveCore(Launch launch,out long firstKey,bool fresh=false) {
+        static WindowReport ObserveCore(Launch launch,out long firstKey,bool fresh=false,Stopwatch activation=null) {
             RequireHosted();
             var trace=new WindowTrace(launch.Source.Root);
-            var clock=fresh ? Stopwatch.StartNew() : launch.Clock;
+            var clock=activation ?? (fresh ? Stopwatch.StartNew() : launch.Clock);
             var prior=SetThreadDpiAwarenessContext(new IntPtr(-4));
             if(prior==IntPtr.Zero) throw new InvalidOperationException();
             try {

@@ -29,6 +29,11 @@ namespace SavrionTrial {
             var live=new Roster(2,new uint[]{77,78});
             var snapshot=WindowObserver.Snapshot(77,key,true,live,new List<WindowInfo>{hidden},live);
             Assert(snapshot.OriginalWindow=="hidden" && snapshot.ActiveProcesses==2 && snapshot.EligibleWindows==0);
+            Assert(WindowObserver.HiddenOnly(snapshot));
+            Assert(!WindowObserver.HiddenOnly(null));
+            Assert(!WindowObserver.HiddenOnly(WindowObserver.Snapshot(77,key,true,live,new List<WindowInfo>{Win()},live)));
+            Assert(!WindowObserver.HiddenOnly(WindowObserver.Snapshot(77,key,true,live,new List<WindowInfo>{hidden,Win(key+1)},live)));
+            Assert(!WindowObserver.HiddenOnly(WindowObserver.Snapshot(77,key,true,live,new List<WindowInfo>(),live)));
             Assert(WindowObserver.Snapshot(77,key,true,live,new List<WindowInfo>{Win()},live).OriginalWindow=="eligible");
             var left=new Roster(2,new uint[]{78});
             var survivor=WindowObserver.Snapshot(77,key,false,left,null,left);

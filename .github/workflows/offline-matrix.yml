@@ -145,7 +145,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $suites = [ordered]@{
             'after-close.test.ps1' = '^Passed 21 post-close memory checks$'
-            'graceful-close.test.ps1' = '^Passed 51 offline close and drain checks$'
+            'graceful-close.test.ps1' = '^Passed 56 offline close and drain checks$'
             'visible-window.test.ps1' = '^Passed 41 simulated window checks$'
             'install-tree.test.ps1' = '^PASS install directory checks$'
             'joint-product.test.ps1' = '^PASS joint product serialization for three builds, two cadences, ten failure categories and seven invalid records$'

@@ -44,6 +44,8 @@ $scratchT3=$env:T3_SCRATCH -ceq '1'
 $markerT3=$env:T3_MARKER -ceq '1'
 $draftIdle=$env:DRAFT_IDLE -ceq '1'
 $returnDraft=$env:DRAFT_RETURN -ceq '1'
+$restore=$env:SAV_RESTORE -ceq '1'
+if($restore -and (!$returnDraft -or !$draft -or $Product -cne 'savrion')){throw 'Wrong activation mode'}
 if($returnDraft -and ($draftIdle -or (!$draft -and !$markerT3) -or [Environment]::OSVersion.Version.Build -ne 26100)){
     throw 'Draft return requires one guarded edit on Server 2025.'
 }
@@ -246,18 +248,37 @@ try {
                     $record=[ordered]@{schema='draft-return-v1';product=$Product;version=$row.tag;close=$gate.Outcome;
                         confirmedExit=$ended;atTimeout=$gate.AfterTimeout;afterMinute=$reading;comparable=$false}
                     Write-Output ('DRAFTCLOSE '+($record|ConvertTo-Json -Compress -Depth 4))
-                    if(!$ended){return}
-                    $app.Dispose()
-                    $app=$null
+                    if(!$ended -and !$restore){return}
+                    if($restore -and ($ended -or !$reading.RootRunning)){throw 'not running'}
                     $state='draft version recheck'
                     $null=Compare-InstallScans $before (Read-InstallTree $dest)
                     if(((Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash -join ',') -cne $original){throw 'payload changed'}
-                    $state='draft return observation'
-                    $app=[SavrionTrial.Launch]::new($exe,$false,$setupT3)
-                    $second=[SavrionTrial.WindowObserver]::Observe($app)
-                    Write-Output ('RETURNWINDOW '+($second|ConvertTo-Json -Compress -Depth 4))
+                    if($restore){
+                        $state='hidden window recheck'
+                        if(![SavrionTrial.WindowObserver]::CanReactivate($app,$gate)){throw 'not hidden'}
+                        $state='tray activation'
+                        $activation=[SavrionTrial.Launch]::new($exe)
+                        try{
+                            $second=[SavrionTrial.WindowObserver]::ObserveReactivation($app,$gate,$activation)
+                            if(!$activation.Root.WaitForExit(10000) -or $activation.Root.ExitCode -ne 0){throw 'second process'}
+                            $firstRoster=$activation.Source.Members()
+                            Start-Sleep -Milliseconds 300
+                            $lastRoster=$activation.Source.Members()
+                            if($firstRoster.Ever -lt 1 -or $firstRoster.Ids.Length -or $lastRoster.Ids.Length -or
+                                $firstRoster.Ever -ne $lastRoster.Ever){throw 'second job'}
+                        }finally{$activation.Dispose()}
+                        Write-Output ('TRAYWINDOW '+($second|ConvertTo-Json -Compress -Depth 4))
+                    }else{
+                        $app.Dispose()
+                        $app=$null
+                        $state='draft return observation'
+                        $app=[SavrionTrial.Launch]::new($exe,$false,$setupT3)
+                        $second=[SavrionTrial.WindowObserver]::Observe($app)
+                        Write-Output ('RETURNWINDOW '+($second|ConvertTo-Json -Compress -Depth 4))
+                    }
                     if($second.Outcome -ne 'observed' -or $second.Cutoff -or $null -eq $second.ConfirmedMs){throw 'unconfirmed'}
                     $app.Root.Refresh()
+                    if($restore -and $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'replacement'}
                     $window=$app.Root.MainWindowHandle.ToInt64()
                     if(!$window -or $app.Root.HasExited){throw 'closed'}
                     $state='restored editor'
@@ -311,7 +332,8 @@ try {
                 if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
             }
             if($returnDraft){
-                Write-Output 'RETURNEDITOR writable empty representation observed twice after relaunch, keyboard readiness unmeasured'
+                if($restore){Write-Output 'TRAYEDITOR writable empty representation observed twice after reactivation, keyboard readiness unmeasured'}
+                else{Write-Output 'RETURNEDITOR writable empty representation observed twice after relaunch, keyboard readiness unmeasured'}
                 return
             }
             if($draftIdle){
