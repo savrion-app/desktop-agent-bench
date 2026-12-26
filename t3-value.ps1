@@ -7,6 +7,9 @@ function Test-ScratchValue([scriptblock]$Inspect,[scriptblock]$Wait,[hashtable]$
     foreach($phase in 'initial','write','retained','cleared','settled'){
         if($phase -ne 'initial'){& $Wait}
         $s=& $Inspect
+        if($null -ne $Stamp -and $Stamp.ContainsKey('observe')){
+            $Stamp.trace+=(& $Stamp.observe $s.Editor)
+        }
         if(!$s -or $s.Safe -isnot [bool] -or !$s.Safe -or !$s.Identity -or $s.Identity -isnot [string] -or
            ($id -and !$id.Equals($s.Identity))){throw 'identity'}
         $id=$s.Identity

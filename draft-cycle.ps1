@@ -4,6 +4,9 @@ function Test-DraftCycle([scriptblock]$Inspect,[scriptblock]$Wait,[hashtable]$St
     foreach($step in 'initial','write','retained','cleared','settled'){
         if($step -ne 'initial'){& $Wait}
         $s=& $Inspect
+        if($null -ne $Stamp -and $Stamp.ContainsKey('observe')){
+            $Stamp.trace+=(& $Stamp.observe $s.Editor)
+        }
         if(!$s -or !$s.Identity -or $s.Identity -isnot [string] -or
            ($null -ne $expected -and !$expected.Equals($s.Identity)) -or
            $s.Safe -isnot [bool] -or !$s.Safe){throw 'identity'}

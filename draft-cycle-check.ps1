@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 function Invoke-Fixture($fault,$index){
     $pattern=[pscustomobject]@{Current=[pscustomobject]@{IsReadOnly=$false;Value=''};Writes=@()}
     $pattern|Add-Member ScriptMethod SetValue {param([string]$v) $this.Writes+=$v; $this.Current.Value=$v}
-    $sample=[pscustomobject]@{Identity='one';Safe=$true;Pattern=$pattern;N=0}
+    $sample=[pscustomobject]@{Identity='one';Editor='fixture';Safe=$true;Pattern=$pattern;N=0}
     $inspect={
         $sample.N++
         if($sample.N -eq $index){
@@ -17,9 +17,9 @@ function Invoke-Fixture($fault,$index){
         $sample
     }
     $failed=$false
-    $stamp=@{}
+    $stamp=@{trace='';observe={param($element) if($element -cne 'fixture'){throw 'wrong editor'}; 'F'}}
     try {Test-DraftCycle $inspect {} $stamp}catch{$failed=$true}
-    if(!$failed -and ($stamp.start -le 0 -or $stamp.start -gt $stamp.returned -or $stamp.returned -gt $stamp.retained)){throw 'timestamps'}
+    if(!$failed -and ($stamp.trace -cne 'FFFFF' -or $stamp.start -le 0 -or $stamp.start -gt $stamp.returned -or $stamp.returned -gt $stamp.retained)){throw 'timestamps'}
     if($failed -ne ($index -gt 0)){throw 'wrong verdict'}
     $expected=if($index -in 1,2){0}elseif($index -eq 3){1}else{2}
     if($pattern.Writes.Count -ne $expected -or ($expected -and $pattern.Writes[0] -cne 'x') -or

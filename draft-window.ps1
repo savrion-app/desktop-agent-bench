@@ -50,7 +50,7 @@ try {
         $id=$rootId+'|'+$doc+'|'+(Key $heading)+'|'+(Key $edit)
         if($root.Current.ProcessId -ne $Owner -or $edit.Current.IsPassword -or $edit.Current.IsOffscreen -or
            !$edit.Current.IsEnabled -or !$edit.Current.IsKeyboardFocusable -or $edit.Current.Name -cne 'New chat'){throw 'changed'}
-        [pscustomobject]@{Identity=$id;Safe=$true;Pattern=$pattern}
+        [pscustomobject]@{Identity=$id;Editor=$edit;Safe=$true;Pattern=$pattern}
     }
     if($ReadOnly){
         $before=Inspect-Field
@@ -62,7 +62,10 @@ try {
         if($env:DRAFT_RETURN -ceq '1' -and !$after.Pattern.Current.Value.Equals('')){throw 'value'}
         exit 0
     }
-    $stamp=if($env:DRAFT_TIME -ceq '1'){@{}}else{$null}
+    $stamp=if($env:DRAFT_TIME -ceq '1'){
+        . "$PSScriptRoot/draft-focus.ps1"
+        @{trace='';observe={param($element) Read-DraftFocus $element $Window $Owner}}
+    }else{$null}
     $poll=[pscustomobject]@{First=$null}
     if($null -ne $stamp){
         for($attempt=0;$attempt -lt 6;$attempt++){
@@ -76,7 +79,7 @@ try {
         if($null -ne $poll.First){$poll.First;$poll.First=$null}
         else{Inspect-Field}
     } {Start-Sleep -Milliseconds 550} $stamp
-    if($null -ne $stamp){[Console]::WriteLine("ticks $($stamp.start) $($stamp.returned) $($stamp.retained)")}
+    if($null -ne $stamp){[Console]::WriteLine("ticks $($stamp.start) $($stamp.returned) $($stamp.retained) $($stamp.trace)")}
     exit 0
 }catch{
     switch($_.Exception.Message){

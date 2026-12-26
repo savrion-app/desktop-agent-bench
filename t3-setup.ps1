@@ -139,7 +139,7 @@ public static class SetupWindow {
                 if(!$writable -or !$text -or $pattern.Current.Value -cnotin @('',"`r","`n","`r`n") -or
                     $text.DocumentRange.GetText(8) -cnotin @('',"`r","`n","`r`n")){exit 3431}
             }
-            return @{Identity=$id;Writable=$writable;Safe=$writable;Pattern=$pattern;Text=$text}
+            return @{Identity=$id;Editor=$edit;Writable=$writable;Safe=$writable;Pattern=$pattern;Text=$text}
         }
         $target=@('Skip for now','Start without an agent','Add project')[$step]
         $heading=@('Welcome to T3 Code','Set up your agents.','What should we work on?')[$step]
@@ -271,13 +271,16 @@ public static class SetupWindow {
             . "$PSScriptRoot/t3-value.ps1"
             try{
                 $expectedEditor=$b.Identity
-                $stamp=if($env:DRAFT_TIME -ceq '1'){@{}}else{$null}
+                $stamp=if($env:DRAFT_TIME -ceq '1'){
+                    . "$PSScriptRoot/draft-focus.ps1"
+                    @{trace='';observe={param($element) Read-DraftFocus $element $Window $Owner}}
+                }else{$null}
                 Test-ScratchValue {
                     $snapshot=Read-Step 3 $false
                     if($snapshot.Identity -cne $expectedEditor){throw 'changed'}
                     $snapshot
                 } {Start-Sleep -Milliseconds 550} $stamp
-                if($null -ne $stamp){[Console]::WriteLine("ticks $($stamp.start) $($stamp.returned) $($stamp.retained)")}
+                if($null -ne $stamp){[Console]::WriteLine("ticks $($stamp.start) $($stamp.returned) $($stamp.retained) $($stamp.trace)")}
             }catch{
                 $errors=@('identity','changed','readonly','format','unexpected-initial','retention',
                     'clear','write','mismatch-write','mismatch-cleared','mismatch-settled')
