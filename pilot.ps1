@@ -222,10 +222,10 @@ try {
             try{
                 $null=$check.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null)
                 $null=$check.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
-                if(!$check.WaitForExit(30000)){$check.Kill($true);throw 'timeout'}
+                if(!$check.WaitForExit($(if($setupT3){50000}else{30000}))){$check.Kill($true);throw 'timeout'}
                 $noScratch=$setupT3 -and $check.ExitCode -eq 29
                 if($check.ExitCode -and !$noScratch){
-                    if($setupT3 -and ($check.ExitCode -eq 20 -or $check.ExitCode -in (2000..2813) -or $check.ExitCode -in (3100..3120))){$state="T3 setup guard $($check.ExitCode)"}
+                    if($setupT3 -and ($check.ExitCode -eq 20 -or ($check.ExitCode -ge 2000 -and $check.ExitCode -lt 5800))){$state="T3 setup guard $($check.ExitCode)"}
                     if($check.ExitCode -in 10,12,13,14,15,16){$state="draft guard $($check.ExitCode)"}
                     throw 'failed'
                 }

@@ -62,9 +62,13 @@ public static class SetupWindow {
                 elseif($label.Trim() -in 'Skip for now','Start without an agent','Add project'){throw 'competing'}
                 elseif($label.Equals('Start without a project') -and $shown -and $c.IsEnabled){$key='scratch'}
             }
-            if($kind -eq 'Text'){
+            if($kind -eq 'Text' -or ($step -eq 1 -and $kind -eq 'Group')){
                 $label=[string]$c.Name
-                if($label.Trim().Equals($heading) -or ($step -eq 1 -and $label -cmatch '^Set up your agents on .+\.$')){$key='heading';$title=$n}
+                $joined=$step -eq 1 -and $label.Trim().Equals('Set up your agents. Install, sign in, paste a code.')
+                if(($kind -eq 'Text' -and ($label.Trim().Equals($heading) -or ($step -eq 1 -and $label -cmatch '^Set up your agents on .+\.$'))) -or $joined){
+                    if($joined -and $kind -eq 'Group'){$key='combined';$combinedTitle=$n}
+                    else{$key='heading';$title=$n}
+                }
                 if($label.Equals('Sign in below for the best experience')){$key='caption'}
             }
             if($key){
@@ -72,7 +76,11 @@ public static class SetupWindow {
                 $ids[$key]=Identity $n
             }
         }
-        if(!$ids.document -or !$ids.heading -or !$ids.button -or (!$step -ne $ids.ContainsKey('caption')) -or
+        if(!$title -and $ids.ContainsKey('combined')){$ids.heading=$ids.combined;$title=$combinedTitle}
+        if(!$ids.ContainsKey('document')){exit (3200+$step*10)}
+        if(!$ids.ContainsKey('button')){exit (3201+$step*10)}
+        if(!$ids.ContainsKey('heading')){exit (3202+$step*10)}
+        if((!$step -ne $ids.ContainsKey('caption')) -or
            ($step -lt 2 -and $ids.ContainsKey('scratch'))){throw 'landmarks'}
         foreach($element in @($button,$title)){
             $cursor=$element
@@ -120,12 +128,16 @@ public static class SetupWindow {
         if($i -eq 2){if($b.Scratch){exit 0}else{exit 29}}
         $stage++
         $b.Pattern.Invoke()
-        Start-Sleep -Seconds 4
+        Start-Sleep -Seconds 7
     }
     exit 30
 }catch{
     $reason=[array]::IndexOf(@('owner','identity','root','nodes','screen','conflict','editor','competing',
         'duplicate','landmarks','ancestry','button','unstable'),$_.Exception.Message)
-    if($reason -lt 0){$reason=13}
+    if($reason -lt 0){
+        $reason=13
+        $line=$_.InvocationInfo.ScriptLineNumber
+        if($line -gt 0 -and $line -lt 180){exit (4000+($stage-20)*200+$line)}
+    }
     exit ($stage*100+$reason)
 }
