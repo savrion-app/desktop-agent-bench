@@ -79,7 +79,9 @@ try{
             if(!$inside -or $key -cne $ids[0]){throw 'tree'}
         }
         $value=$found.editor.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
-        if($value.Current.IsReadOnly -or !$value.Current.Value.Equals($expected) -or
+        if($value.Current.IsReadOnly){exit 32}
+        if(!$value.Current.Value.Equals($expected)){exit 33}
+        if(
            (Read-DraftFocus $found.editor $Window $Owner) -cne 'F'){throw 'value'}
         return @{identity=$ids -join '|';pattern=$value;button=$found.send}
     }
@@ -124,7 +126,8 @@ try{
         $stage=$pass
         Start-Sleep -Milliseconds 550
         $ready=Read-Echo $marker $false
-        if($ready.identity -cne $empty.identity -or !$ready.button.Current.IsEnabled){throw 'changed'}
+        if($ready.identity -cne $empty.identity){exit 34}
+        if(!$ready.button.Current.IsEnabled){exit 35}
     }
     $stage=26
     $action=$ready.button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)

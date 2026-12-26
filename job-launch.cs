@@ -62,6 +62,7 @@ namespace SavrionTrial {
             if(webViewDiscovery) vars["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"]="--force-renderer-accessibility";
             if(replayData!=null) {
                 vars["SAVRION_DATA"]=replayData;
+                if(Environment.GetEnvironmentVariable("SAV_FIVE")=="1") vars["SAVRION_FAKE_SPEED"]="0.04";
                 vars["SAVRION_FAKE_STARTS"]=Path.Combine(replayData,"replay-starts");
             }
             var block = new StringBuilder();
