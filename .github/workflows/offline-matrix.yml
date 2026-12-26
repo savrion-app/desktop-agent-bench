@@ -92,14 +92,14 @@ jobs:
             'delays deltas downloads environment examples fixtures frames grid'
             'input-gate install-folders linux-audit linux-five linux-integrity linux linux-smoke log-reader mac-cadence macos matched-check matched mobile'
             'onboarding order package-version paired-binary parallel pilot-report poster precision preflight project record'
-            'repeat report save sessions share size-chart snapshot startup stats study summary switching tokens verify-project window-summary'
+            'repeat report resident save sessions share size-chart snapshot startup stats study summary switching tokens verify-project window-summary'
           )
           $files = @(($names -join ' ') -split ' ' | ForEach-Object { "$_.test.mjs" })
           $found = @(Get-ChildItem -LiteralPath . -File -Filter '*.test.mjs' | ForEach-Object { $_.Name })
           if (Compare-Object -CaseSensitive $files $found) { throw 'Review the changed Node test list.' }
           $tap = @(& $env:BENCH_NODE --test --test-concurrency=2 --test-reporter=tap @files 2>&1)
           $status = $LASTEXITCODE
-          $expected = 'tests 407','pass 407','fail 0','cancelled 0','skipped 0','todo 0'
+          $expected = 'tests 416','pass 416','fail 0','cancelled 0','skipped 0','todo 0'
           $number = 0
           foreach ($entry in $tap) {
             if ($entry -match '^not ok (\d+) ') {
@@ -111,7 +111,7 @@ jobs:
             if (@($tap -ceq "# $line").Count -ne 1) { throw "Expected Node summary: $line. Inspect the suite locally." }
           }
           if ($status -ne 0) { throw 'Node tests failed.' }
-          Write-Host "Passed 407 Node tests in $($files.Count) files without skips."
+          Write-Host "Passed 416 Node tests in $($files.Count) files without skips."
 
       - name: Check Linux memory counters on two synthetic children
         if: runner.os == 'Linux' && !cancelled() && steps.prepare.outcome == 'success'

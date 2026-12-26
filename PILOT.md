@@ -8,6 +8,10 @@ The control commits 16 MiB, touches every page and releases it. Commitment must 
 
 JOBPRIVATEWS records sum private resident bytes across validated Windows Job Object members at each of 60 sample endpoints. Shared pages, processes outside the job and short peaks between samples are outside the measure. A failed trial withholds the series. These sessions use different first-run screens. Do not rank the products or combine these results with private committed memory or earlier runs from other Windows builds.
 
+To summarize a run, save the three lines beginning with `JOBPRIVATEWS ` and their JSON objects as UTF-8 in one file. Remove the job labels and timestamps. Run `node resident.mjs observations.txt` for the median, minimum and maximum in bytes. Exit 2 keeps a failed observation with no statistics. Exit 1 rejects malformed input. Exit 0 validates the supplied records only.
+
+The three messages alone cannot prove a common run. Check the original job IDs, attempt, workflow revision and installer pins before interpreting them. [resident-evidence.mjs](resident-evidence.mjs) also checks the Windows Server 2025 control messages, installed versions and observation lines for three successful jobs.
+
 ## Install folder only
 
 Select only `folder` in the manual workflow to stop before the pilot launches the app. Each disposable runner checks the installer digest and version and scans the destination twice, two seconds apart. A FOLDER record requires matching file paths, lengths and modification times. Missing payloads, reparse points, observed auto-starts or changed files withhold the result. File names stay on the runner.
