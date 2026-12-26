@@ -1,6 +1,11 @@
 name: Check draft ADEMark registration
 on:
   workflow_dispatch:
+    inputs:
+      registry_only:
+        description: Check only the portable registry on Linux
+        type: boolean
+        default: false
 permissions: {}
 jobs:
   registry:
@@ -8,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-26]
+        os: ${{ fromJSON(inputs.registry_only && '["ubuntu-24.04"]' || '["ubuntu-24.04","macos-26"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     steps:
@@ -33,7 +38,7 @@ jobs:
           git apply --check ../registration.patch
           git apply ../registration.patch
           git diff --check
-      - name: Run four registry tests and two CLI tests without an app or account
+      - name: Run four registry tests everywhere and two native CLI tests on macOS
         shell: bash
         run: |
           set -euo pipefail
@@ -51,6 +56,12 @@ jobs:
           run_bun() {
             env -i HOME="$d/home" TMPDIR="$d" PATH=/usr/bin:/bin:/usr/sbin:/sbin NO_COLOR=1 "$d/bun-$platform/bun" "$@"
           }
-          run_bun test ./test/adapters.test.ts ./test/cli.test.ts -t '^(registry |cli (adapter list prints the 19 adapter IDs|order is stable for a seed)$)' 2>&1 | tee "$d/log"
-          grep -Eq '^[[:space:]]*6 pass$' "$d/log"
-          run_bun cli.ts adapter list | grep -E '^savrion[[:space:]]'
+          run_bun test ./test/adapters.test.ts -t '^registry ' 2>&1 | tee "$d/registry"
+          grep -Eq '^[[:space:]]*4 pass$' "$d/registry"
+          run_bun -e 'import {getAdapter} from "./adapters/registry.ts"; if (getAdapter("savrion").id !== "savrion") process.exit(1)'
+          # The CLI loads libSystem.B.dylib at import time.
+          if [ "$platform" = darwin-aarch64 ]; then
+            run_bun test ./test/cli.test.ts -t '^cli .*?(adapter list prints the 19 adapter IDs|order is stable for a seed)$' 2>&1 | tee "$d/cli"
+            grep -Eq '^[[:space:]]*2 pass$' "$d/cli"
+            run_bun cli.ts adapter list | grep -E '^savrion[[:space:]]'
+          fi
