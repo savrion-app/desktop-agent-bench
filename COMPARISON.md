@@ -1,6 +1,17 @@
 # Can these four desktop apps take the same test?
 
-Start with one question. Can a returning user of a public Windows x64 release open an empty agent draft offline, with no account, provider, project or previous conversation? Check each product separately before timing any pair. This plan has no native results.
+Start with one question. Can a returning user of a public Windows x64 release open an empty agent draft offline, with no account, provider, project or previous conversation? Check each product separately before timing any pair. No pair has qualified yet.
+
+## What the installed apps exposed
+
+| Windows release | Evidence on a fresh machine | What still needs checking |
+|---|---|---|
+| Savrion 0.2.0 | [An accessibility edit passed](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51876471122/job/160385479126). One character appeared in the empty New chat field and two later readings were empty after clearing. | Keyboard input, draft state after restart and offline operation |
+| T3 Code 0.1.17 | [The initial screen was inconclusive](OBSERVATIONS.md). | Identify a verified path to an empty agent editor |
+| Orca 1.4.323 | [The initial screen had welcome and choice controls](OBSERVATIONS.md). | Establish whether a draft can open without a project |
+| ChatGPT desktop with Codex | No pinned desktop session | Establish a redistributable test setup and sign-in requirements |
+
+The [draft check](PILOT.md#savrion-draft-editing-check) ran after startup on an internet-connected Windows Server 2025 runner. It requested no keystrokes or submissions. This result cannot establish time to first input.
 
 ## Release register
 
