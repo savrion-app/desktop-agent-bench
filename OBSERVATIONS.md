@@ -2,6 +2,21 @@
 
 Each app ran on a separate Windows Server 2025 machine with four logical processors. No agent accounts or live prompts were used. **The apps opened on different screens.** The first-run resource pilot and the later draft trials below use different setup steps. Do not combine their measurements.
 
+## When did the test confirm an edit?
+
+**These are upper bounds for the test procedure. They cannot rank startup speed or keyboard latency.** Each fresh launch includes a two-second window follow-up, helper startup, UI Automation checks and a deliberate retention wait. T3 also has forced accessibility and three onboarding actions to reach a scratch project. Savrion opens directly into a new chat. Orca lacks a verified equivalent route without an account or provider.
+
+| Hosted run | App | First eligible window seen | Write requested | Marker confirmed | Clear verified |
+|---|---|---:|---:|---:|---:|
+| [First](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51889336460) | Savrion 0.2.0 | 8.37 s | 15.57 s | 16.35 s | 17.94 s |
+| First | T3 Code 0.1.17 | 3.77 s* | 30.05 s | 30.84 s | 32.33 s |
+| [Immediate inspection](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51889622124) | Savrion 0.2.0 | 7.84 s | 14.16 s | 14.83 s | 16.21 s |
+| Immediate inspection | T3 Code 0.1.17 | 0.98 s* | 13.37 s | 14.01 s | 15.33 s |
+
+\* The observer could not establish uninterrupted visibility for T3. Window detection says nothing about first paint. Both T3 runs used the same release. The second removed four initial three-second sleeps from the test. Machine conditions also varied, so the difference cannot be attributed solely to the sleeps.
+
+Run `node replay-time.mjs` to validate the [first](draft-time-51889336460.jsonl) and [second](draft-time-51889622124.jsonl) records. See [the procedure](PILOT.md#draft-timing).
+
 ## What happens when you close a draft and come back?
 
 After an accessibility edit and clear, [run 51887087332](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51887087332) sent one normal window close request to each app. The test did not select Quit or force an exit.
