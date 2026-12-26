@@ -9,6 +9,7 @@ if (-not $IsWindows -or [IntPtr]::Size -ne 8 -or -not [Environment]::UserInterac
 }
 $run=$null
 $compiler=$null
+$stage='compile'
 try {
     $source=('windows-fast.cs','job-launch.cs','visible-window.cs' | ForEach-Object {
         Get-Content -LiteralPath (Join-Path $PSScriptRoot $_) -Raw
@@ -33,14 +34,23 @@ try {
     $errTask=$compiler.StandardError.ReadToEndAsync()
     if(-not $compiler.WaitForExit(30000) -or $compiler.ExitCode -ne 0) { throw 'compile' }
     $null=New-Item -ItemType File -Path (Join-Path $dir 'hosted-smoke-only')
+    $stage='launch'
     $run=[SavrionTrial.Launch]::new($exe)
     $before=[Diagnostics.Stopwatch]::GetTimestamp()
     $elapsed=$run.Clock.Elapsed.TotalMilliseconds
     $after=[Diagnostics.Stopwatch]::GetTimestamp()
+    $stage='observe'
     $report=[SavrionTrial.WindowObserver]::Observe($run)
     $report | ConvertTo-Json -Compress
-    $ticks=[IO.File]::ReadAllBytes((Join-Path $dir 'ticks.bin'))
-    if ($ticks.Length -ne 16) { throw 'markers' }
+    $stage='markers'
+    # The fixture still owns a write handle while its second window is visible.
+    $stream=[IO.File]::Open((Join-Path $dir 'ticks.bin'),[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)
+    try {
+        if ($stream.Length -ne 16) { throw 'markers' }
+        $ticks=[byte[]]::new(16)
+        $stream.ReadExactly($ticks,0,16)
+    } finally { $stream.Dispose() }
+    $stage='evidence'
     $scale=1000.0/[Diagnostics.Stopwatch]::Frequency
     $earliest=$elapsed+([BitConverter]::ToInt64($ticks,0)-$after)*$scale
     $latest=$elapsed+([BitConverter]::ToInt64($ticks,8)-$before)*$scale
@@ -53,7 +63,7 @@ try {
     }
     'Synthetic window observation passed'
 } catch {
-    throw 'Synthetic window check failed. Withhold results.'
+    throw "Synthetic window check failed at $stage. Withhold results."
 } finally {
     if($null -ne $run) { $run.Dispose() }
     if($null -ne $compiler) { $compiler.Dispose() }
