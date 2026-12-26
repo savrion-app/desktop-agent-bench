@@ -35,6 +35,9 @@ function Write-PanelEvidence($app,[long]$window,$Product,$phase){
 }
 $state='setup'
 $visible=$env:WINDOW_OBSERVER_DISPOSABLE -ceq '1'
+$draft=$env:DRAFT_CYCLE -ceq '1'
+if($draft -and (!$visible -or $Product -cne 'savrion' -or $env:WINDOW_RELAUNCH_DISPOSABLE -eq '1' -or
+    $env:STARTUP_TRACE -cne 'none' -or $env:GITHUB_ACTIONS -cne 'true')){throw 'Wrong draft mode'}
 $startup=$env:STARTUP_TRACE -cin 'early','late'
 if($startup -and (!$visible -or $Product -ne 'savrion' -or $env:WINDOW_RELAUNCH_DISPOSABLE -eq '1')){throw 'Invalid startup session'}
 $repeat=$env:WINDOW_RELAUNCH_DISPOSABLE -ceq '1'
@@ -48,6 +51,7 @@ $app=$null
 try {
     $spec=(Get-Content ./pilot.json -Raw | ConvertFrom-Json).$Product
     $row=(Get-Content ./downloads.json -Raw | ConvertFrom-Json).rows[$spec.index]
+    if($draft -and $row.tag -cne 'v0.2.0'){throw 'Review the new composer first'}
     if($row.repo -ne @{savrion='savrion-app/savrion';t3='pingdotgg/t3code';orca='stablyai/orca'}[$Product]){throw 'product'}
     $base=Join-Path $env:RUNNER_TEMP ('trial-'+[guid]::NewGuid().ToString('N').Substring(0,8))
     if($base -match '\s' -or $base.Length -gt 68){throw 'directory'}
@@ -197,6 +201,32 @@ try {
         }else{Write-Output ('WINDOWSCAN '+($data|ConvertTo-Json -Compress -Depth 4))}
         $state=if($report.Outcome -eq 'timeout'){'window timeout'}else{'window confirmation'}
         if($report.Outcome -ne 'observed' -or $report.Cutoff -or $null -eq $report.ConfirmedMs){throw 'unconfirmed window'}
+        if($draft){
+            $state='draft ownership'
+            Start-Sleep -Seconds 10
+            $app.Root.Refresh()
+            $window=$app.Root.MainWindowHandle.ToInt64()
+            if(!$window -or $app.Root.HasExited){throw 'closed'}
+            $probe=[Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe")
+            $probe.Arguments="-NoProfile -NonInteractive -File ./draft-window.ps1 -Window $window -Owner $($app.Root.Id)"
+            $probe.UseShellExecute=$false
+            $probe.CreateNoWindow=$true
+            $probe.RedirectStandardOutput=$true
+            $probe.RedirectStandardError=$true
+            $check=[Diagnostics.Process]::Start($probe)
+            try{
+                $null=$check.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null)
+                $null=$check.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
+                if(!$check.WaitForExit(30000)){$check.Kill($true);throw 'timeout'}
+                if($check.ExitCode){
+                    if($check.ExitCode -in 10,12,13,14,15,16){$state="draft guard $($check.ExitCode)"}
+                    throw 'failed'
+                }
+            }finally{$check.Dispose()}
+            $app.Root.Refresh()
+            if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
+            Write-Output 'DRAFT local value retained and cleared, keyboard and persistence unverified'
+        }
         return
     }
     $first=$null
