@@ -77,12 +77,14 @@ public static class SetupWindow {
             $pattern=$null
             $available=$edit.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern,[ref]$pattern)
             $writable=$available -and !$pattern.Current.IsReadOnly
+            $text=$null
+            if($env:T3_MARKER -ceq '1' -and !$edit.TryGetCurrentPattern([Windows.Automation.TextPattern]::Pattern,[ref]$text)){exit 3430}
             Check-Owner
             $id=((Identity $edit)+'|'+($path -join '/')+"|$available|$writable")
             $c=$edit.Current
             if($c.IsPassword -or !$c.IsEnabled -or !$c.IsKeyboardFocusable -or $c.IsOffscreen -or
                 $c.Name -cne 'Message New thread' -or $c.ControlType.ProgrammaticName -cne 'ControlType.Edit'){exit 3409}
-            return @{Identity=$id;Writable=$writable;Safe=$writable;Pattern=$pattern}
+            return @{Identity=$id;Writable=$writable;Safe=$writable;Pattern=$pattern;Text=$text}
         }
         $target=@('Skip for now','Start without an agent','Add project')[$step]
         $heading=@('Welcome to T3 Code','Set up your agents.','What should we work on?')[$step]
@@ -209,19 +211,18 @@ public static class SetupWindow {
     if($i -eq 3){
         if(!$b.Writable){exit 3408}
         if($env:T3_MARKER -ceq '1'){
-            . "$PSScriptRoot/draft-cycle.ps1"
+            . "$PSScriptRoot/t3-value.ps1"
             try{
                 $expectedEditor=$b.Identity
-                Test-DraftCycle {
+                Test-ScratchValue {
                     $snapshot=Read-Step 3 $false
                     if($snapshot.Identity -cne $expectedEditor){throw 'changed'}
                     $snapshot
                 } {Start-Sleep -Milliseconds 550}
             }catch{
-                $errors=@('identity','changed','value','value-initial','value-write','value-retained',
-                    'value-cleared','value-settled','write-error','clear-error','separator-initial',
-                    'separator-write','separator-retained','separator-cleared','separator-settled')
-                exit (3411+[array]::IndexOf($errors,$_.Exception.Message))
+                $errors=@('identity','changed','readonly','format','unexpected-initial','retention',
+                    'clear','write','mismatch-write','mismatch-cleared','mismatch-settled')
+                exit (3441+[array]::IndexOf($errors,$_.Exception.Message))
             }
         }
         exit 0

@@ -74,9 +74,13 @@ jobs:
         shell: pwsh
         run: ./t3-panel.test.ps1
       - name: Check synthetic draft cycles
-        if: inputs.visible == 'draft' || inputs.visible == 't3-draft'
+        if: inputs.visible == 'draft'
         shell: pwsh
         run: ./draft-cycle-check.ps1
+      - name: Check both scratch editor text representations
+        if: inputs.visible == 't3-draft'
+        shell: pwsh
+        run: ./t3-value-check.ps1
       - name: Check synthetic startup member timestamps
         if: inputs.visible == 'startup'
         shell: pwsh
