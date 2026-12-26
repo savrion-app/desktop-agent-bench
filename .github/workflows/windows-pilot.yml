@@ -112,5 +112,5 @@ jobs:
           WINDOW_RELAUNCH_DISPOSABLE: ${{ (inputs.visible == 'repeat' || (inputs.visible == 'after-close' || inputs.visible == 'repeat-minute')) && '1' || '0' }}
           JOINT: ${{ inputs.joint }}
           EXTENDED: ${{ inputs.extended }}
-          WINDOW_OBSERVER_DISPOSABLE: ${{ (inputs.visible == 'products' || inputs.visible == 'repeat' || (inputs.visible == 'after-close' || inputs.visible == 'repeat-minute')) && '1' || '0' }}
+          WINDOW_OBSERVER_DISPOSABLE: ${{ (inputs.visible == 'startup' || inputs.visible == 'products' || inputs.visible == 'repeat' || (inputs.visible == 'after-close' || inputs.visible == 'repeat-minute')) && '1' || '0' }}
         run: ./pilot.ps1 -Product ${{ matrix.product }} -Discovery:($env:DISCOVERY_ONLY -eq 'true') -Diagnostic:($env:DIAGNOSTIC_ONLY -eq 'true') -InstallOnly:($env:INSTALL_ONLY -eq 'true') -Resident:($env:RESIDENT_ONLY -eq 'true') -Extended:($env:EXTENDED -eq 'true')
