@@ -16,6 +16,20 @@ Run `node replay-joint.mjs` with Node.js 24 to recalculate the RAM and CPU table
 
 [Method](JOINT.md) · [First jobs](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51870556959) · [First data](joint-pilot.json) · [Repeat jobs](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51873785304) · [Repeat data](joint-repeat.json)
 
+## When did a window appear?
+
+These two separate runs start the clock immediately before Windows creates the process. **First** is the end of the first scan with one eligible on-screen window belonging to that process. **Confirmed** requires a 500 ms streak of observations. Both times are in milliseconds from launch. Neither tells us when content appeared or when the app accepted typing.
+
+| App | A · first | A · confirmed | B · first | B · confirmed | Uninterrupted through follow-up |
+|---|---:|---:|---:|---:|---|
+| Savrion v0.2.0 | 10576.6 | 11079.8 | 7475.6 | 7994.1 | Yes / Yes |
+| T3 Code v0.1.17 | 2200.0 | 2700.9 | 2118.6 | 2655.5 | No / No |
+| Orca v1.4.323 | 2374.4 | 2876.5 | 2683.4 | 3933.9 | No / No |
+
+The final column shows whether each series stayed uninterrupted for two seconds after first detection (A / B). T3 Code and Orca both had gaps before detection and interruptions during follow-up. A gap in polling can break the streak without the window disappearing. Separate virtual machines and different launch screens prevent a speed ranking.
+
+Run `node replay-windows.mjs` to reproduce this table and the next from [six recorded window scans](window-pilots.json). The replay excludes the single follow-up launch of T3 Code. The source jobs for A and B are linked below.
+
 ## What remained after a window close request
 
 Each cell shows **private resident memory in MB / active processes** in the original Windows job. The clock started when the harness posted one close request. This differs from choosing Quit. All 12 scans began within 64 ms of their target on Windows Server 2025.

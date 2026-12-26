@@ -3,6 +3,20 @@ import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import {windowSummary,windowLogSummary,parseWindowSeries} from './window-summary.mjs'
+import {readFileSync} from 'node:fs'
+import {tables} from './replay-windows.mjs'
+
+test('both first-window and close tables reproduce the reviewed records',()=>{
+  const load=file=>readFileSync(new URL(file,import.meta.url),'utf8').replaceAll('\r\n','\n')
+  const raw=load('./window-pilots.json')
+  const docs=load('./OBSERVATIONS.md')
+  const [timing,memory]=tables()
+  assert.ok(docs.includes(timing) && docs.includes(memory))
+  assert.match(timing,/2118\.6 \| 2655\.5 \| No \/ No/)
+  assert.match(memory,/80\.63 \/ 9 \| 36\.64 \/ 9/)
+  assert.deepEqual(tables(raw.replaceAll('\n','\r\n')),[timing,memory])
+  assert.throws(()=>tables(raw.replace('2118.5678','0')),/differ/)
+})
 
 const current='fc0401b882714abb3438a1ce12350f9d2440eeb5'
 const old='bdae32ce561fb39c8a220dd6154dd9db84ad8845'

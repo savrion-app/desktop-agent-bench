@@ -24,7 +24,7 @@ Codex is excluded until we have an equivalent standalone Windows installer. [Che
 
 ## Windows first-run observations
 
-[See both runs of RAM, CPU and what remained after closing the window](OBSERVATIONS.md). Each app opened on a separate machine with an unverified initial screen. These observations cannot establish an idle ranking.
+[See RAM, CPU, first-window timings and memory after closing](OBSERVATIONS.md). Each app opened on a separate machine with an unverified initial screen. These observations cannot establish an idle ranking.
 
 Run `node replay-joint.mjs` with Node.js 24 to recompute the RAM and CPU measurements from 360 recorded intervals offline without installing any apps.
 
