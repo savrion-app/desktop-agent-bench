@@ -37,6 +37,8 @@ $state='setup'
 $visible=$env:WINDOW_OBSERVER_DISPOSABLE -ceq '1'
 $draft=$env:DRAFT_CYCLE -ceq '1'
 $setupT3=$env:T3_SETUP -ceq '1'
+$scratchT3=$env:T3_SCRATCH -ceq '1'
+if($scratchT3 -and !$setupT3){throw 'Wrong scratch mode'}
 if($setupT3 -and (!$visible -or $Product -cne 't3' -or $env:WINDOW_RELAUNCH_DISPOSABLE -eq '1' -or
     $env:STARTUP_TRACE -cne 'none' -or $env:GITHUB_ACTIONS -cne 'true')){throw 'Wrong setup mode'}
 if($draft -and (!$visible -or $Product -cne 'savrion' -or $env:WINDOW_RELAUNCH_DISPOSABLE -eq '1' -or
@@ -212,7 +214,7 @@ try {
             $app.Root.Refresh()
             $window=$app.Root.MainWindowHandle.ToInt64()
             if(!$window -or $app.Root.HasExited){throw 'closed'}
-            $last=if($setupT3){2}else{0}
+            $last=if($scratchT3){3}elseif($setupT3){2}else{0}
             for($phase=0;$phase -le $last;$phase++){
                 if($phase){
                     Start-Sleep -Seconds 7
@@ -231,7 +233,7 @@ try {
                     $null=$check.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null)
                     $null=$check.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
                     if(!$check.WaitForExit($(if($setupT3){50000}else{30000}))){$check.Kill($true);throw 'timeout'}
-                    $noScratch=$setupT3 -and $phase -eq 2 -and $check.ExitCode -eq 29
+                    $noScratch=$setupT3 -and !$scratchT3 -and $phase -eq 2 -and $check.ExitCode -eq 29
                     if($check.ExitCode -and !$noScratch){
                         if($setupT3 -and ($check.ExitCode -eq 20 -or ($check.ExitCode -ge 2000 -and $check.ExitCode -lt 5800))){$state="T3 setup guard $($check.ExitCode)"}
                         if($check.ExitCode -in 10,12,13,14,15,16){$state="draft guard $($check.ExitCode)"}
@@ -241,7 +243,8 @@ try {
                 $app.Root.Refresh()
                 if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
             }
-            if($setupT3){Write-Output "T3SETUP home observed, scratch option detected: $(!$noScratch)"}
+            if($scratchT3){Write-Output 'T3SCRATCH stable Message New thread edit, writable ValuePattern, no input attempted'}
+            elseif($setupT3){Write-Output "T3SETUP home observed, scratch option detected: $(!$noScratch)"}
             else{Write-Output 'DRAFT local value retained and cleared, keyboard and persistence unverified'}
         }
         return

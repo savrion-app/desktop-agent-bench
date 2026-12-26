@@ -1,4 +1,4 @@
-param([long]$Window,[int]$Owner,[Parameter(Mandatory)][ValidateRange(0,2)][int]$StepIndex)
+param([long]$Window,[int]$Owner,[Parameter(Mandatory)][ValidateRange(0,3)][int]$StepIndex)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $stage=20
@@ -7,6 +7,8 @@ try {
        $env:GITHUB_REPOSITORY -cne 'savrion-app/desktop-agent-bench' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or
        $env:GITHUB_REF -cne 'refs/heads/main' -or $env:T3_SETUP -cne '1' -or !$Window -or $Owner -le 0){exit 20}
     . "$PSScriptRoot/t3-panel.ps1"
+    $scratchMode=$env:T3_SCRATCH -ceq '1'
+    if($StepIndex -eq 3 -and !$scratchMode){exit 20}
     Add-Type -AssemblyName WindowsBase,UIAutomationClient,UIAutomationTypes
     Add-Type -TypeDefinition @'
 using System;
@@ -44,6 +46,35 @@ public static class SetupWindow {
                 $code++
             }
         }
+        if($step -eq 3){
+            $edit=$doc=$null
+            foreach($n in $nodes){
+                $c=$n.Current
+                $kind=$c.ControlType.ProgrammaticName.Split('.')[-1]
+                if($c.ProcessId -ne $Owner -or $c.IsPassword -or $kind -in 'Window','Menu','Dialog','AlertDialog'){exit 3400}
+                if($c.IsOffscreen -or $c.BoundingRectangle.IsEmpty -or $c.BoundingRectangle.Width -le 0 -or $c.BoundingRectangle.Height -le 0){continue}
+                if($kind -eq 'Document'){if($doc){exit 3401};$doc=Identity $n}
+                if($kind -eq 'Edit'){if($edit){exit 3402};$edit=$n}
+                if($kind -in 'Button','Text' -and $c.Name -in 'Skip for now','Start without an agent','Start without a project','What should we work on?'){exit 3403}
+            }
+            if(!$doc -or !$edit){exit 3404}
+            $c=$edit.Current
+            if($c.IsPassword -or !$c.IsEnabled -or !$c.IsKeyboardFocusable){exit 3405}
+            if($c.Name -cne 'Message New thread'){exit 3406}
+            $cursor=$edit
+            $path=@()
+            for($depth=0;$depth -lt 48;$depth++){
+                $cursor=$tree.GetParent($cursor)
+                $path+=Identity $cursor
+                if($path[-1] -ceq $rootId){break}
+            }
+            if($path[-1] -cne $rootId -or $doc -cnotin $path){exit 3407}
+            $pattern=$null
+            $available=$edit.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern,[ref]$pattern)
+            $writable=$available -and !$pattern.Current.IsReadOnly
+            Check-Owner
+            return @{Identity=((Identity $edit)+'|'+($path -join '/')+"|$available|$writable");Writable=$writable}
+        }
         $target=@('Skip for now','Start without an agent','Add project')[$step]
         $heading=@('Welcome to T3 Code','Set up your agents.','What should we work on?')[$step]
         $ids=@{}
@@ -68,12 +99,15 @@ public static class SetupWindow {
                 }
                 if($label.Equals($target)){$key='button';$button=$n}
                 elseif($label.Trim() -in 'Skip for now','Start without an agent','Add project'){throw 'competing'}
-                elseif($label.Equals('Start without a project') -and $shown -and $c.IsEnabled){$key='scratch'}
+                elseif($label.Trim() -ieq 'Start without a project'){
+                    if(!$label.Equals('Start without a project')){throw 'competing'}
+                    $key='scratch';$scratchButton=$n
+                }
             }
             if($kind -eq 'Text' -or ($step -eq 1 -and $kind -eq 'Group')){
                 $label=[string]$c.Name
                 if($step -eq 2 -and $shown -and $c.IsEnabled){
-                    if($label.Equals('Add a project, or start without one.')){$key='offersScratch'}
+                    if($label.Equals('Add a project, or start without one.')){$key='offersScratch';$offer=$n}
                     if($label.Equals('Add a project to start your first thread.')){$key='requiresProject'}
                 }
                 $joined=$step -eq 1 -and $label.Trim().Equals('Set up your agents. Install, sign in, paste a code.')
@@ -96,19 +130,35 @@ public static class SetupWindow {
             $ids.ContainsKey('scratch') -ne $ids.ContainsKey('offersScratch'))){exit 3223}
         if((!$step -ne $ids.ContainsKey('caption')) -or
            ($step -lt 2 -and $ids.ContainsKey('scratch'))){throw 'landmarks'}
-        foreach($element in @($button,$title)){
+        $invokeScratch=$step -eq 2 -and $scratchMode
+        $landmarks=@($button,$title)
+        if($invokeScratch){
+            if(!$ids.ContainsKey('scratch')){exit 3224}
+            $target='Start without a project'
+            $button=$scratchButton
+            $ids.button=$ids.scratch
+            $landmarks=@($button,$title,$offer)
+            $shared=$null
+        }
+        foreach($element in $landmarks){
             $cursor=$element
             $chain=@()
+            $panels=@()
             for($depth=0;$depth -lt 48;$depth++){
                 $cursor=$tree.GetParent($cursor)
                 $chain+=Identity $cursor
+                if($ids.document -cnotin $chain -and $cursor.Current.ControlType.ProgrammaticName -in 'ControlType.Pane','ControlType.Group'){$panels+=$chain[-1]}
                 if($chain[-1] -ceq $rootId){break}
             }
             if($chain[-1] -cne $rootId -or $ids.document -cnotin $chain){throw 'ancestry'}
+            if($invokeScratch){
+                if($null -eq $shared){$shared=$panels}else{$shared=@($shared|Where-Object {$_ -cin $panels})}
+                if(!$shared.Count){exit 3225}
+            }
             $ids[(Identity $element)]=$chain -join '/'
         }
         $fingerprint=($ids.GetEnumerator()|Sort-Object Key|ForEach-Object {$_.Key+'='+$_.Value}) -join '|'
-        if($step -eq 2){return @{Identity=$fingerprint;Scratch=$ids.ContainsKey('scratch')}}
+        if($step -eq 2 -and !$invokeScratch){return @{Identity=$fingerprint;Scratch=$ids.ContainsKey('scratch')}}
         $pattern=$button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
         $bounds=$button.Current.BoundingRectangle
         $point=[Windows.Point]::new($bounds.X+$bounds.Width/2,$bounds.Y+$bounds.Height/2)
@@ -148,7 +198,8 @@ public static class SetupWindow {
     $stage++
     $b=Read-Step $i
     if($a.Identity -cne $b.Identity){throw 'unstable'}
-    if($i -eq 2){if($b.Scratch){exit 0}else{exit 29}}
+    if($i -eq 3){if($b.Writable){exit 0}else{exit 3408}}
+    if($i -eq 2 -and !$scratchMode){if($b.Scratch){exit 0}else{exit 29}}
     $stage++
     $b.Pattern.Invoke()
     exit 0
