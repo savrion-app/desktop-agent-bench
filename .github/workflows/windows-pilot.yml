@@ -64,6 +64,10 @@ jobs:
           if ('${{ inputs.joint && !(inputs.server2025 && (inputs.smoke || (inputs.resident && inputs.extended))) }}' -eq 'true') { throw 'Use Server 2025 with smoke or extended resident for joint observations.' }
           if ('${{ inputs.extended && !(inputs.resident && inputs.server2025) }}' -eq 'true') { throw 'Extended requires resident on Server 2025.' }
           if ('${{ inputs.visible != 'off' && (inputs.resident || inputs.smoke || inputs.discovery || inputs.folder || inputs.diagnostic) }}' -eq 'true') { throw 'Window checks run separately.' }
+      - name: Check desktop input eligibility without sending keys
+        if: inputs.visible == 'draft-key' || inputs.smoke
+        shell: powershell
+        run: ./input-desktop.ps1 -Require:('${{ inputs.visible }}' -eq 'draft-key')
       - name: Observe a known sequence of synthetic windows
         if: (inputs.visible == 'draft-time' || inputs.visible == 'draft-key' || inputs.visible == 'draft-idle' || (inputs.visible == 'draft-return' || inputs.visible == 'sav-restore')) || inputs.visible == 'orca-wizard' || inputs.visible == 'fixture' || inputs.visible == 'products' || (inputs.visible == 't3-setup' || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft')) || inputs.visible == 'draft' || inputs.visible == 'startup'
         env:
