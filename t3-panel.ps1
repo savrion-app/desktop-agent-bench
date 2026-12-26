@@ -1,12 +1,13 @@
 # Read-only supplement for surface.ps1. The caller retains the runner
 # checks and owns the already captured root and descendant collection.
 function Get-T3PanelEvidence {
-    param($Root,$Nodes,$Owner)
-    Get-T3PanelObservation $Root $Nodes $Owner ([Windows.Automation.TreeWalker]::RawViewWalker) ([Windows.Automation.AutomationElement]::IsInvokePatternAvailableProperty)
+    param($Root,$Nodes,$Owner,[ref]$FailureCode)
+    if(!$FailureCode){$ignoredCode=0;$FailureCode=[ref]$ignoredCode}
+    Get-T3PanelObservation $Root $Nodes $Owner ([Windows.Automation.TreeWalker]::RawViewWalker) ([Windows.Automation.AutomationElement]::IsInvokePatternAvailableProperty) -FailureCode $FailureCode
 }
 
 function Get-T3PanelObservation {
-    param($Root,$Nodes,$Owner,$Walker,$InvokeAvailability)
+    param($Root,$Nodes,$Owner,$Walker,$InvokeAvailability,[ref]$FailureCode)
     Set-StrictMode -Version Latest
     $ErrorActionPreference='Stop'
     $empty=[ordered]@{
@@ -18,17 +19,17 @@ function Get-T3PanelObservation {
     }
     try {
         if ($Owner -isnot [int] -or $Owner -le 0 -or $null -eq $InvokeAvailability -or
-            $Root.Current.ProcessId -ne $Owner -or !$Nodes.Count -or $Nodes.Count -gt 4000) {return $empty}
+            $Root.Current.ProcessId -ne $Owner -or !$Nodes.Count -or $Nodes.Count -gt 4000) {if($FailureCode){$FailureCode.Value=3610};return $empty}
         $r=[ordered]@{}
         foreach ($k in $empty.Keys) {$r[$k]=$false}
         $rootKey=$Root.GetRuntimeId() -join ','
-        if (!$rootKey) {return $empty}
+        if (!$rootKey) {if($FailureCode){$FailureCode.Value=3611};return $empty}
         $skip=@()
         $welcome=@()
         $caption=@()
         foreach ($node in $Nodes) {
             $c=$node.Current
-            if ($c.ProcessId -ne $Owner) {return $empty}
+            if ($c.ProcessId -ne $Owner) {if($FailureCode){$FailureCode.Value=3612};return $empty}
             $kind=$c.ControlType.ProgrammaticName.Split('.')[-1]
             $rect=$c.BoundingRectangle
             $visible=!$c.IsOffscreen -and !$rect.IsEmpty -and $rect.Width -gt 0 -and $rect.Height -gt 0
@@ -56,7 +57,7 @@ function Get-T3PanelObservation {
             $c=$skip[0].Current
             if ($c.ProcessId -ne $Owner -or $c.IsPassword -or
                 $c.ControlType.ProgrammaticName -cne 'ControlType.Button' -or
-                !([string]$c.Name).Equals('Skip for now')) {return $empty}
+                !([string]$c.Name).Equals('Skip for now')) {if($FailureCode){$FailureCode.Value=3613};return $empty}
             $rect=$c.BoundingRectangle
             $r.visibleSkip=(!$c.IsOffscreen -and !$rect.IsEmpty -and $rect.Width -gt 0 -and $rect.Height -gt 0)
             $r.enabledSkip=($c.IsEnabled -is [bool] -and $c.IsEnabled)
@@ -67,15 +68,15 @@ function Get-T3PanelObservation {
         if ($r.uniqueSkipButton -and $r.uniqueWelcome -and $r.uniqueSignInCaption) {
             $paths=@()
             foreach ($target in @($skip[0],$welcome[0],$caption[0])) {
-                if ($target.Current.ProcessId -ne $Owner) {return $empty}
+                if ($target.Current.ProcessId -ne $Owner) {if($FailureCode){$FailureCode.Value=3614};return $empty}
                 $cursor=$target
                 $path=@{Parent=''; Panels=@(); Document=''}
                 $seen=@{}
                 while ($true) {
                     $cursor=$Walker.GetParent($cursor)
-                    if ($null -eq $cursor -or $cursor.Current.ProcessId -ne $Owner) {return $empty}
+                    if ($null -eq $cursor -or $cursor.Current.ProcessId -ne $Owner) {if($FailureCode){$FailureCode.Value=3615};return $empty}
                     $id=$cursor.GetRuntimeId() -join ','
-                    if (!$id -or $seen.ContainsKey($id) -or $seen.Count -gt $Nodes.Count) {return $empty}
+                    if (!$id -or $seen.ContainsKey($id) -or $seen.Count -gt $Nodes.Count) {if($FailureCode){$FailureCode.Value=3616};return $empty}
                     if ($id -ceq $rootKey) {break}
                     $seen[$id]=$true
                     if (!$path.Parent) {$path.Parent=$id}
@@ -95,10 +96,10 @@ function Get-T3PanelObservation {
                 if ($panel -cin $b.Panels -and $panel -cin $d.Panels) {$r.sharedPanel=$true}
             }
         }
-        if ($Root.Current.ProcessId -ne $Owner -or ($Root.GetRuntimeId() -join ',') -cne $rootKey) {return $empty}
+        if ($Root.Current.ProcessId -ne $Owner -or ($Root.GetRuntimeId() -join ',') -cne $rootKey) {if($FailureCode){$FailureCode.Value=3617};return $empty}
         $r.complete=$true
         $r.optionalSkipCandidate=($r.sharedPanel -and $r.sharedDocument -and $r.visibleSkip -and
             $r.enabledSkip -and $r.focusableSkip -and $r.invokeAvailable -and !$r.conflictingScreen)
         return $r
-    } catch {return $empty}
+    } catch {if($FailureCode){$FailureCode.Value=3618};return $empty}
 }

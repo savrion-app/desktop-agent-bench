@@ -1,4 +1,5 @@
-param([long]$Window,[int]$Owner,[Parameter(Mandatory)][ValidateRange(0,3)][int]$StepIndex)
+param([long]$Window,[int]$Owner,[Parameter(Mandatory)][ValidateRange(0,3)][int]$StepIndex,[switch]$ReadOnly)
+if($ReadOnly -and $StepIndex -ne 3){exit 20}
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $stage=20
@@ -41,7 +42,9 @@ public static class SetupWindow {
         }
         if($nodes.Count -gt 4000){exit (3300+$step)}
         if(!$step){
-            $panel=Get-T3PanelEvidence $root $nodes $Owner
+            $failureCode=0
+            $panel=Get-T3PanelEvidence $root $nodes $Owner -FailureCode ([ref]$failureCode)
+            if($failureCode){exit $failureCode}
             $code=3100
             foreach($key in 'complete','skipButton','uniqueSkipButton','visibleSkip','enabledSkip','focusableSkip',
                 'invokeAvailable','uniqueWelcome','uniqueSignInCaption','sharedPanel','sharedDocument','optionalSkipCandidate'){
@@ -210,6 +213,7 @@ public static class SetupWindow {
     if($a.Identity -cne $b.Identity){throw 'unstable'}
     if($i -eq 3){
         if(!$b.Writable){exit 3408}
+        if($ReadOnly){exit 0}
         if($env:T3_MARKER -ceq '1'){
             . "$PSScriptRoot/t3-value.ps1"
             try{
@@ -240,6 +244,7 @@ public static class SetupWindow {
 }catch{
     $reason=[array]::IndexOf(@('owner','identity','root','nodes','screen','conflict','editor','competing',
         'duplicate','landmarks','ancestry','button','unstable'),$_.Exception.Message)
+    if($stage -eq 31 -and $reason -eq 0){exit 3650}
     if($reason -lt 0){
         $reason=13
         $line=$_.InvocationInfo.ScriptLineNumber

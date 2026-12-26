@@ -1,4 +1,4 @@
-param([long]$Window,[int]$Owner)
+param([long]$Window,[int]$Owner,[switch]$ReadOnly)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 try {
@@ -50,6 +50,14 @@ try {
         if($root.Current.ProcessId -ne $Owner -or $edit.Current.IsPassword -or $edit.Current.IsOffscreen -or
            !$edit.Current.IsEnabled -or !$edit.Current.IsKeyboardFocusable -or $edit.Current.Name -cne 'New chat'){throw 'changed'}
         [pscustomobject]@{Identity=$id;Safe=$true;Pattern=$pattern}
+    }
+    if($ReadOnly){
+        $before=Inspect-Field
+        if($before.Pattern.Current.IsReadOnly){throw 'candidate'}
+        Start-Sleep -Milliseconds 650
+        $after=Inspect-Field
+        if($after.Pattern.Current.IsReadOnly -or $before.Identity -cne $after.Identity){throw 'identity'}
+        exit 0
     }
     Test-DraftCycle {Inspect-Field} {Start-Sleep -Milliseconds 550}
     exit 0

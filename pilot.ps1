@@ -42,6 +42,10 @@ if($orcaWizard -and (!$visible -or $Product -cne 'orca' -or $env:WINDOW_RELAUNCH
 $setupT3=$env:T3_SETUP -ceq '1'
 $scratchT3=$env:T3_SCRATCH -ceq '1'
 $markerT3=$env:T3_MARKER -ceq '1'
+$draftIdle=$env:DRAFT_IDLE -ceq '1'
+if($draftIdle -and ((!$draft -and !$markerT3) -or [Environment]::OSVersion.Version.Build -ne 26100)){
+    throw 'Draft idle requires a guarded edit on Server 2025.'
+}
 if($markerT3 -and !$scratchT3){throw 'Wrong marker mode'}
 if($scratchT3 -and !$setupT3){throw 'Wrong scratch mode'}
 if($setupT3 -and (!$visible -or $Product -cne 't3' -or $env:WINDOW_RELAUNCH_DISPOSABLE -eq '1' -or
@@ -73,8 +77,8 @@ try {
     $state='compile'
     $sources=@('windows-fast.cs','job-launch.cs')
     if($Diagnostic){$sources+=@('diagnostic-cpu.cs','diagnostic-bridge.cs')}
-    if($Resident){$sources+='resident.cs'}
-    if($joint){$sources+='joint.cs'}
+    if($Resident -or $draftIdle){$sources+='resident.cs'}
+    if($joint -or $draftIdle){$sources+='joint.cs'}
     if($visible){$sources+='visible-window.cs'}
     if($startup){$sources+=@('diagnostic-cpu.cs','diagnostic-bridge.cs','startup-members.cs')}
     if($repeat){$sources+='graceful-close.cs'}
@@ -82,7 +86,7 @@ try {
     Add-Type -TypeDefinition (($sources | ForEach-Object {Get-Content -LiteralPath $_ -Raw}) -join [Environment]::NewLine)
     if($Diagnostic){. ./diagnostic-functions.ps1}
     if($visible){[SavrionTrial.WindowObserver]::RequireHosted()}
-    if($Resident -or $afterClose){
+    if($Resident -or $afterClose -or $draftIdle){
         $state='EX2 smoke'
         $null=[SavrionTrial.JobSource]::RequireEx2()
     }
@@ -222,15 +226,30 @@ try {
             $window=$app.Root.MainWindowHandle.ToInt64()
             if(!$window -or $app.Root.HasExited){throw 'closed'}
             $last=if($scratchT3){3}elseif($setupT3){2}else{0}
-            for($phase=0;$phase -le $last;$phase++){
-                if($phase){
+            $endPhase=$last+[int]$draftIdle
+            for($phase=0;$phase -le $endPhase;$phase++){
+                $recheck=$phase -gt $last
+                if($recheck){
+                    $state='settle after cleared draft'
+                    Start-Sleep -Seconds 150
+                    $app.Root.Refresh()
+                    if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
+                    $state='draft resource sample'
+                    . ./joint-product-format.ps1
+                    $trial=[SavrionTrial.JointObserver]::Observe($app,60,5000)
+                    if(!$trial.Complete){throw 'incomplete'}
+                    $app.Root.Refresh()
+                    if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
+                    $state='read-only draft recheck'
+                }elseif($phase){
                     Start-Sleep -Seconds 7
                     $app.Root.Refresh()
                     if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
                 }
                 $probe=[Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe")
                 $probe.Arguments="-NoProfile -NonInteractive -File ./$helper -Window $window -Owner $($app.Root.Id)"
-                if($setupT3){$probe.Arguments+=" -StepIndex $phase"}
+                if($setupT3){$probe.Arguments+=" -StepIndex $([Math]::Min($phase,$last))"}
+                if($recheck){$probe.Arguments+=' -ReadOnly'}
                 $probe.UseShellExecute=$false
                 $probe.CreateNoWindow=$true
                 $probe.RedirectStandardOutput=$true
@@ -250,6 +269,12 @@ try {
                 }finally{$check.Dispose()}
                 $app.Root.Refresh()
                 if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
+            }
+            if($draftIdle){
+                $sample=ConvertTo-JointProductJson -Trial $trial -Product $Product -Version $row.tag -PeriodMs 5000 -OsVersion ([Environment]::OSVersion.Version.ToString())
+                $evidence=[ordered]@{schema='draft-idle-v1';settleSeconds=150;forcedAccessibility=$setupT3;
+                    scratchProject=$scratchT3;editorRechecked=$true;comparable=$false;measurement=($sample|ConvertFrom-Json)}
+                Write-Output ('DRAFTIDLE '+($evidence|ConvertTo-Json -Compress -Depth 9))
             }
             if($orcaWizard){
                 Write-Output 'ORCAWIZARD stable optional button, no visible editor inside the wizard, no action taken'
