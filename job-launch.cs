@@ -65,7 +65,11 @@ namespace SavrionTrial {
             return block.ToString(); // StringToHGlobalUni adds the second NUL.
         }
         public Launch(string absoluteExe) : this(absoluteExe,false,false) {}
-        public Launch(string absoluteExe,bool webViewDiscovery,bool electronDiscovery) {
+        public Launch(string absoluteExe,bool webViewDiscovery,bool electronDiscovery)
+            : this(absoluteExe,webViewDiscovery,electronDiscovery,false) {}
+        public static Launch Activation(string absoluteExe) =>
+            new Launch(absoluteExe,false,false,true);
+        private Launch(string absoluteExe,bool webViewDiscovery,bool electronDiscovery,bool pinBeforeResume) {
             if(webViewDiscovery && electronDiscovery) throw new ArgumentException();
             if (!OperatingSystem.IsWindows() || IntPtr.Size != 8 || String.IsNullOrWhiteSpace(absoluteExe) ||
                 !Path.IsPathFullyQualified(absoluteExe) || absoluteExe.Length < 4 || absoluteExe[1] != ':' ||
@@ -109,6 +113,9 @@ namespace SavrionTrial {
                 Require(CreateProcessW(exe,command,zero,zero,true,0x08000000|0x80000|0x400|4,env,cwd,ref startup,out child));
                 Root = Process.GetProcessById(checked((int)child.ProcessId));
                 Source = new JobSource(job.DangerousGetHandle(),child.Process);
+                // A second invocation can finish before the first poll. Keep its process
+                // object open while suspended, so ExitCode still refers to this instance.
+                if(pinBeforeResume) Require(!Root.SafeHandle.IsInvalid);
                 Require(ResumeThread(child.Thread)==1);
             } catch {
                 Dispose();

@@ -257,13 +257,15 @@ try {
                         $state='hidden window recheck'
                         if(![SavrionTrial.WindowObserver]::CanReactivate($app,$gate)){throw 'not hidden'}
                         $state='tray activation'
-                        $activation=[SavrionTrial.Launch]::new($exe)
+                        $activation=[SavrionTrial.Launch]::Activation($exe)
                         try{
                             $state='tray window identity'
                             $second=[SavrionTrial.WindowObserver]::ObserveReactivation($app,$gate,$activation)
                             Write-Output ('TRAYTRACE '+($second|ConvertTo-Json -Compress -Depth 4))
                             $state='second instance exit'
-                            if(!$activation.Root.WaitForExit(10000) -or $activation.Root.ExitCode -ne 0){throw 'second process'}
+                            if(!$activation.Root.WaitForExit(10000)){throw 'second process'}
+                            $state='second instance exit status'
+                            if($activation.Root.ExitCode -ne 0){throw 'second process'}
                             $state='second instance job'
                             $firstRoster=$activation.Source.Members()
                             Start-Sleep -Milliseconds 300
