@@ -47,6 +47,7 @@ public static class SetupWindow {
         $target=@('Skip for now','Start without an agent','Add project')[$step]
         $heading=@('Welcome to T3 Code','Set up your agents.','What should we work on?')[$step]
         $ids=@{}
+        $addCount=0
         $button=$title=$null
         foreach($n in $nodes){
             $c=$n.Current
@@ -59,12 +60,22 @@ public static class SetupWindow {
             if($kind -eq 'Document'){$key='document'}
             if($kind -eq 'Button'){
                 $label=[string]$c.Name
+                if($step -eq 2 -and $label.Equals('Add project')){
+                    if(!$shown -or !$c.IsEnabled){continue}
+                    $addCount++
+                    $ids["add$addCount"]=Identity $n
+                    if($button){continue}
+                }
                 if($label.Equals($target)){$key='button';$button=$n}
                 elseif($label.Trim() -in 'Skip for now','Start without an agent','Add project'){throw 'competing'}
                 elseif($label.Equals('Start without a project') -and $shown -and $c.IsEnabled){$key='scratch'}
             }
             if($kind -eq 'Text' -or ($step -eq 1 -and $kind -eq 'Group')){
                 $label=[string]$c.Name
+                if($step -eq 2 -and $shown -and $c.IsEnabled){
+                    if($label.Equals('Add a project, or start without one.')){$key='offersScratch'}
+                    if($label.Equals('Add a project to start your first thread.')){$key='requiresProject'}
+                }
                 $joined=$step -eq 1 -and $label.Trim().Equals('Set up your agents. Install, sign in, paste a code.')
                 if(($kind -eq 'Text' -and ($label.Trim().Equals($heading) -or ($step -eq 1 -and $label -cmatch '^Set up your agents on .+\.$'))) -or $joined){
                     if($joined -and $kind -eq 'Group'){$key='combined';$combinedTitle=$n}
@@ -81,6 +92,8 @@ public static class SetupWindow {
         if(!$ids.ContainsKey('document')){exit (3200+$step*10)}
         if(!$ids.ContainsKey('button')){exit (3201+$step*10)}
         if(!$ids.ContainsKey('heading')){exit (3202+$step*10)}
+        if($step -eq 2 -and ($ids.ContainsKey('offersScratch') -eq $ids.ContainsKey('requiresProject') -or
+            $ids.ContainsKey('scratch') -ne $ids.ContainsKey('offersScratch'))){exit 3223}
         if((!$step -ne $ids.ContainsKey('caption')) -or
            ($step -lt 2 -and $ids.ContainsKey('scratch'))){throw 'landmarks'}
         foreach($element in @($button,$title)){
