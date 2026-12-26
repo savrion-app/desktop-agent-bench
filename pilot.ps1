@@ -285,9 +285,26 @@ try {
                         $laneMap[$c.Lane]=$c.Chat
                     }
                 }
+                function Read-Prefixes {
+                    $prefixes=@(& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ./five-view.ps1 -Window $window -Owner $app.Root.Id 2>$null)
+                    if($LASTEXITCODE -ne 0 -or $prefixes.Count -ne 5){
+                        if($LASTEXITCODE -in 40..65){Write-Output "prefix guard $LASTEXITCODE" | Out-Host}
+                        throw 'readback'
+                    }
+                    foreach($p in $prefixes){
+                        if($p -cnotmatch '^[1-9][0-9]{1,2}$'){throw 'length'}
+                        [int]$p
+                    }
+                }
+                $state='five partial replies before'
+                Start-Sleep -Seconds 21
+                $beforeLengths=@(Read-Prefixes)
                 $state='five replay measurement'
                 $trial=[SavrionTrial.JointObserver]::Observe($app,15,1000)
                 if(!$trial.Complete){throw 'measurement'}
+                $state='five partial replies after'
+                $afterLengths=@(Read-Prefixes)
+                foreach($i in 0..4){if($afterLengths[$i] -le $beforeLengths[$i]){throw 'no growth'}}
                 $state='five still active'
                 $after=@(Read-FixtureChats $dataPath)
                 Confirm-Streams $after 5 $false
@@ -307,7 +324,7 @@ try {
                 foreach($c in $chats){if($laneMap[$c.Lane] -cne $c.Chat){throw 'chat'}}
                 $app.Root.Refresh()
                 if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window -or $members[0].ProcessId -notin $app.Source.Members().Ids){throw 'changed'}
-                $out=[ordered]@{schema='sav-five-v1';version=$row.tag;synthetic=$true;comparable=$false;verifiedReplies=5;trial=$trial}
+                $out=[ordered]@{schema='sav-five-v2';version=$row.tag;synthetic=$true;comparable=$false;verifiedReplies=5;beforeLengths=$beforeLengths;afterLengths=$afterLengths;trial=$trial}
                 Write-Output ('FIVETRIAL '+($out|ConvertTo-Json -Compress -Depth 6))
                 return
             }

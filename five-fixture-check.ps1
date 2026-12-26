@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 function Fixture($done){
     foreach($n in 1..5){
         $m=Get-LaneMarker $n
-        if($m -cnotmatch '^say: Synthetic lane [1-5] (blue blue blue ){45}finished\z'){throw 'unsafe line'}
+        if($m -cnotmatch '^say: Synthetic lane [1-5] (blue blue blue ){60}finished\z'){throw 'unsafe line'}
         $events=@(@{type='turn.started';seq=1},@{type='message.user';seq=2;data=@{text=$m;files=@()}})
         if($done){$events+=@(@{type='message.agent';seq=3;data=@{text=$m.Substring(5)}},@{type='turn.done';seq=4})}
         [pscustomobject]@{Lane=$n;Events=@($events|ForEach-Object {[pscustomobject]$_})}

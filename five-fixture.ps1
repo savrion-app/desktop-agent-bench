@@ -1,6 +1,6 @@
 function Get-LaneMarker([ValidateRange(1,5)][int]$Lane){
-    # One line, no command or file directives. 45 three-word groups, replayed at 0.04x.
-    return "say: Synthetic lane $Lane "+('blue blue blue '*45)+'finished'
+    # One line, no command or file directives. 60 three-word groups, replayed at 0.04x.
+    return "say: Synthetic lane $Lane "+('blue blue blue '*60)+'finished'
 }
 
 function Test-LaneEvents($Events,[int]$Lane,[bool]$Completed){
