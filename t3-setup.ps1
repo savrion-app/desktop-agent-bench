@@ -17,6 +17,8 @@ using System.Runtime.InteropServices;
 public static class SetupWindow {
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern IntPtr GetLastActivePopup(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
 }
 '@
     $tree=[Windows.Automation.TreeWalker]::RawViewWalker
@@ -54,6 +56,24 @@ public static class SetupWindow {
                             $direct=$depth -eq 0
                             $bounds=$n.Current.BoundingRectangle
                             $hidden=$n.Current.IsOffscreen -or $bounds.IsEmpty -or $bounds.Width -le 0 -or $bounds.Height -le 0
+                            if($direct -and $kind -eq 2 -and !$hidden -and !$n.Current.IsKeyboardFocusable){
+                                $classes=@('Intermediate D3D Window','Chrome_RenderWidgetHostHWND','Chrome_WidgetWin_0',
+                                  'Windows.UI.Composition.DesktopWindowContentBridge','Microsoft.UI.Content.DesktopChildSiteBridge',
+                                  'Windows.UI.Input.InputSite.WindowClass','DirectUIHWND','SysShadow')
+                                $classIndex=1+[array]::IndexOf($classes,$n.Current.ClassName)
+                                $inRoster=($env:T3_TRIAL_IDS -split ',') -ccontains ([string]$pidValue)
+                                $child=[IntPtr]$n.Current.NativeWindowHandle
+                                [uint32]$nativeOwner=0
+                                $native=$child -ne [IntPtr]::Zero -and [SetupWindow]::GetParent($child).ToInt64() -eq $Window -and
+                                    [SetupWindow]::GetWindowThreadProcessId($child,[ref]$nativeOwner) -ne 0 -and $nativeOwner -eq $pidValue
+                                $sameImage=$false
+                                if($inRoster){
+                                    $other=[Diagnostics.Process]::GetProcessById($pidValue)
+                                    try{$sameImage=$process.MainModule.FileName -ceq $other.MainModule.FileName}finally{$other.Dispose()}
+                                }
+                                $leaf=$null -eq $tree.GetFirstChild($n)
+                                exit (3700+16*$classIndex+8*[int]$inRoster+4*[int]$native+2*[int]$sameImage+[int]$leaf)
+                            }
                             exit (5300+32*$kind+16*[int]$inside+8*[int]$direct+4*[int]$hidden+2*[int]$n.Current.IsKeyboardFocusable+[int]($pidValue -eq 0))
                         }
                         if($cursor.Current.ControlType.ProgrammaticName -eq 'ControlType.Document'){$inside=$true}

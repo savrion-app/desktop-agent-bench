@@ -248,7 +248,11 @@ try {
                 }
                 $probe=[Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe")
                 $probe.Arguments="-NoProfile -NonInteractive -File ./$helper -Window $window -Owner $($app.Root.Id)"
-                if($setupT3){$probe.Arguments+=" -StepIndex $([Math]::Min($phase,$last))"}
+                if($setupT3){
+                    $probe.Arguments+=" -StepIndex $([Math]::Min($phase,$last))"
+                    # Diagnostic only. Never grant ownership from a PID snapshot.
+                    $probe.Environment['T3_TRIAL_IDS']=$app.Source.Members().Ids -join ','
+                }
                 if($recheck){$probe.Arguments+=' -ReadOnly'}
                 $probe.UseShellExecute=$false
                 $probe.CreateNoWindow=$true
