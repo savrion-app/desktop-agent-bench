@@ -8,6 +8,33 @@ const pins=new Map([
  ['orca',['v1.4.323',274130608]]
 ])
 function check(v){if(!v)throw Error('Rejected resident evidence')}
+function exact(value,fields){
+  check(value && Object.keys(value).sort().join(' ')===fields.split(' ').sort().join(' '))
+}
+function checkWindow(w){
+  exact(w,'product version os observation')
+  const o=w.observation
+  const times='FirstStartMs FirstObservedMs NegativeStartMs NegativeEndMs PersistentStartMs ConfirmedMs FollowUpMs MaxGapMs MaxScanMs LastEndMs'
+  const counts='Scans Skipped Unknown Ambiguous'
+  const flags='FirstScanPositive EarlierUncertain ChildEligible Replaced Interrupted Cutoff InitialContinuousAtFollowUp'
+  exact(o,'Milestones Schema FirstPaint InputReadiness Comparable Outcome '+times+' '+counts+' '+flags)
+  const ms=v=>Number.isFinite(v)&&v>=0
+  for(const key of times.split(' '))check(ms(o[key])||(key.startsWith('Negative')&&o[key]===null))
+  for(const key of counts.split(' '))check(Number.isSafeInteger(o[key])&&o[key]>=0)
+  for(const key of flags.split(' '))check(typeof o[key]==='boolean')
+  const m=o.Milestones
+  exact(m,'ToolMs OwnedMs ChildMs FirstCandidateHiddenMs AnyMs VisibleMs NotMinimizedMs TopLevelMs UncloakedMs NonemptyMs OffscreenMs OnscreenMs')
+  for(const value of Object.values(m))check(value===null||(ms(value)&&value<=o.LastEndMs))
+  const ordered=[m.AnyMs,m.VisibleMs,m.NotMinimizedMs,m.TopLevelMs,m.UncloakedMs,m.NonemptyMs,m.OnscreenMs,o.FirstObservedMs]
+  check(ordered.every((v,i)=>ms(v)&&(!i||v>=ordered[i-1])))
+  check(o.Schema==='root-window-v1'&&o.FirstPaint==='unmeasured'&&o.InputReadiness==='unmeasured'&&
+    o.Comparable===false&&o.Outcome==='observed'&&!o.Cutoff&&o.Scans>=2&&
+    o.InitialContinuousAtFollowUp===!o.Interrupted&&o.FirstStartMs<=o.FirstObservedMs&&
+    o.FirstObservedMs<=o.PersistentStartMs&&o.ConfirmedMs-o.PersistentStartMs>=500&&
+    o.FollowUpMs>=o.ConfirmedMs&&o.FollowUpMs>=o.FirstObservedMs+2000&&o.FollowUpMs===o.LastEndMs)
+  check(o.NegativeStartMs===null?o.NegativeEndMs===null:
+    ms(o.NegativeEndMs)&&o.NegativeStartMs<=o.NegativeEndMs&&o.NegativeEndMs<=o.FirstStartMs)
+}
 function one(lines,re){
   const found=lines.filter(x=>re.test(x))
   check(found.length===1)
@@ -39,9 +66,8 @@ function extract({product,probe,synthetic,observation,control},joint=false,draft
     check(!all.some(x=>/JOBPRIVATEWS|JOBJOINT|First root window observed/.test(x)))
     const scan=one(observation,/^WINDOWSCAN /)
     const w=parseInput(scan.slice(11))
-    check(w.product===product && w.version===version && w.os===os &&
-      w.observation.Outcome==='observed' && w.observation.Cutoff===false &&
-      Number.isFinite(w.observation.ConfirmedMs) && w.observation.ConfirmedMs>0)
+    checkWindow(w)
+    check(w.product===product && w.version===version && w.os===os)
     const line=one(all,/^DRAFTIDLE /)
     const t3=product==='t3'
     const marker=one(observation,/^(T3)?DRAFT /)
@@ -49,10 +75,11 @@ function extract({product,probe,synthetic,observation,control},joint=false,draft
       ' value retained and cleared, keyboard and persistence unverified')
     check(observation.indexOf(line)>observation.indexOf(scan) && observation.indexOf(marker)>observation.indexOf(line))
     const d=parseInput(line.slice(10))
+    exact(d,'schema settleSeconds forcedAccessibility scratchProject editorRechecked comparable measurement')
     check(d.schema==='draft-idle-v1' && d.comparable===false && d.editorRechecked===true &&
       d.scratchProject===t3 && d.forcedAccessibility===t3 && d.settleSeconds===150)
     const m=readJoint('JOBJOINT '+JSON.stringify(d.measurement))
-    check(m.product===product && m.os===os && m.complete && m.intervalMs===5000)
+    check(m.product===product && m.os===os && m.complete && m.intervalMs===5000 && m.logicalProcessors===4)
     return {...m,scratchProject:t3,forcedAccessibility:t3,editorRechecked:true}
   }
   check(!all.some(x=>/^DRAFTIDLE /.test(x)))

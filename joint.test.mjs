@@ -189,7 +189,14 @@ test('draft evidence binds editor and resource checks to one product',async()=>{
   for(const job of exampleJobs()){
     assert.throws(()=>reviewDraftJob(job))
     const product=job.product, t3=product==='t3'
-    const scan={product,version:versions[product],os:'10.0.26100.0',observation:{Outcome:'observed',Cutoff:false,ConfirmedMs:900}}
+    const scan={product,version:versions[product],os:'10.0.26100.0',observation:{
+      Schema:'root-window-v1',FirstPaint:'unmeasured',InputReadiness:'unmeasured',Comparable:false,
+      Outcome:'observed',Cutoff:false,ConfirmedMs:900,FirstStartMs:390,FirstObservedMs:400,
+      NegativeStartMs:370,NegativeEndMs:380,PersistentStartMs:400,FollowUpMs:2400,LastEndMs:2400,
+      MaxGapMs:20,MaxScanMs:10,Scans:120,Skipped:0,Unknown:0,Ambiguous:0,FirstScanPositive:false,
+      EarlierUncertain:false,ChildEligible:false,Replaced:false,Interrupted:false,InitialContinuousAtFollowUp:true,
+      Milestones:{ToolMs:null,OwnedMs:null,ChildMs:null,FirstCandidateHiddenMs:null,AnyMs:400,VisibleMs:400,
+        NotMinimizedMs:400,TopLevelMs:400,UncloakedMs:400,NonemptyMs:400,OffscreenMs:null,OnscreenMs:400}}}
     const record={schema:'draft-idle-v1',settleSeconds:150,editorRechecked:true,comparable:false,
       scratchProject:t3,forcedAccessibility:t3,measurement:fixture(product)}
     job.observation.splice(2,2,'WINDOWSCAN '+JSON.stringify(scan),'DRAFTIDLE '+JSON.stringify(record),
@@ -199,6 +206,9 @@ test('draft evidence binds editor and resource checks to one product',async()=>{
     for(const mutate of [j=>j.observation.pop(),j=>j.observation.reverse(),j=>j.control.pop(),
       j=>j.observation.push('Pilot incomplete'),j=>j.observation.push(j.observation[3]),
       j=>j.observation[2]=j.observation[2].replace('observed','timeout'),
+      j=>j.observation[2]=j.observation[2].replace('"ConfirmedMs":900','"ConfirmedMs":1'),
+      j=>j.observation[3]=j.observation[3].replace('"LogicalProcessors":4','"LogicalProcessors":40'),
+      j=>j.observation[3]=j.observation[3].replace('{','{"text":"unexpected",'),
       ...[{editorRechecked:false},{scratchProject:!t3},{forcedAccessibility:!t3},{comparable:true},
         {settleSeconds:10},{measurement:fixture('orca')}].map(change=>j=>j.observation[3]='DRAFTIDLE '+JSON.stringify({...record,...change}))]){
       const bad=structuredClone(job)
@@ -220,6 +230,14 @@ test('joint evidence requires both controls and exactly one matching trace per p
   }
 })
 
+test('draft replay pins all extracted fields, versions and job IDs',async()=>{
+  const {replayDraft}=await import('./replay-draft.mjs')
+  const {readFileSync}=await import('node:fs')
+  assert.equal(replayDraft().results[0].overall.medianPrivateWorkingSetBytes,54663168)
+  assert.deepEqual(replayDraft(1).results.map(r=>[r.product,r.overall.samples,r.overall.medianPrivateWorkingSetBytes,r.overall.cpuMs]),
+    [['savrion',60,55846912,1625],['t3',60,157388800,2156.25]])
+  assert.throws(()=>replayDraft(0,url=>readFileSync(url,'utf8').replace('160408297491','160408297492')))
+})
 test('replay both recorded Windows sessions with all native controls',async()=>{
   const {replay}=await import('./replay-joint.mjs')
   const batch=replay()

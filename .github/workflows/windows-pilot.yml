@@ -45,7 +45,7 @@ jobs:
   inspect:
     if: github.repository == 'savrion-app/desktop-agent-bench' && github.ref == 'refs/heads/main' && github.event.repository.private == false
     runs-on: ${{ inputs.server2025 && 'windows-2025' || 'windows-2022' }}
-    timeout-minutes: 12
+    timeout-minutes: ${{ inputs.visible == 'draft-idle' && 20 || 12 }}
     strategy:
       fail-fast: false
       matrix:

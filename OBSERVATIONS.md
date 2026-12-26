@@ -4,6 +4,19 @@ Each app ran on a separate Windows Server 2025 machine with four logical process
 
 ## After editing and clearing a draft
 
+### Both jobs completed
+
+[Run 51885502432](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51885502432) used separate four-logical-processor machines on the same Windows image (`windows-2025-vs2026`, revision `20261213.340.1`). Each job cleared a one-character draft, waited 150 seconds, recorded 60 five-second intervals and confirmed a writable editor again. No prompt was sent.
+
+| Released build | Draft conditions | Median private RAM | Mean machine CPU |
+|---|---|---:|---:|
+| [Savrion 0.2.0](draft-savrion-51885502432.json) | Local draft, default accessibility | 55.8 MB | 0.135% |
+| [T3 Code 0.1.17](draft-t3-51885502432.json) | Scratch project, forced accessibility | 157.4 MB | 0.180% |
+
+These are individual observations. The project and accessibility settings differ. T3's CPU share went from 0.039% in minute four to 0.456% in minute five. Its CPU share was lower than Savrion's in three of the five minutes. A single five-minute average does not establish a CPU ranking. Private RAM excludes shared pages.
+
+### Earlier partial run
+
 [Savrion 0.2.0](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51883538416/job/160408297491) retained and cleared a single character through Windows accessibility. After 150 seconds, we collected 60 five-second intervals on a four-processor Windows Server 2025 runner. The same window remained at the endpoints and two final scans found a writable editor. We did not verify continuous screen identity, physical keystrokes or a real agent workload.
 
 | Savrion | Minute 1 | Minute 2 | Minute 3 | Minute 4 | Minute 5 | Full session |
@@ -15,7 +28,7 @@ This is one run. Private resident memory excludes shared pages and differs from 
 
 [The paired workflow failed](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51883538416) because T3 stopped at the first onboarding ownership check. No T3 resource measurement resulted. Orca did not qualify for this test. [Replay data](draft-savrion-51883538416.json) · [Method](PILOT.md#resources-after-clearing-a-draft)
 
-Run `node --input-type=module -e "import {reviewDraftJob} from './resident-evidence.mjs'; import data from './draft-savrion-51883538416.json' with {type:'json'}; console.log(reviewDraftJob(data.job))"` from the repository root.
+Run `node replay-draft.mjs` from the repository root. It checks each extract against its recorded digest, workflow revision, attempt and job ID before calculating the results. Compare the extracts with the linked public logs to verify provenance independently.
 
 ## Five minutes after settling
 

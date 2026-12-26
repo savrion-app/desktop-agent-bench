@@ -7,7 +7,7 @@ Start with one question. Can a returning user of a public Windows x64 release op
 | Windows release | Evidence on a fresh machine | What still needs checking |
 |---|---|---|
 | Savrion 0.2.0 | [An accessibility edit passed](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51876471122/job/160385479126). One character appeared in the empty New chat field and two later readings were empty after clearing. | Keyboard input, draft state after restart and offline operation |
-| T3 Code 0.1.17 | [The scratch draft retained and cleared a character](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51881596959/job/160401969551) on Server 2022 without signing in or setting up an agent. | Keyboard input, restart and offline operation. Server 2025 setup is still unverified. |
+| T3 Code 0.1.17 | The scratch draft retained and cleared a character on [Server 2022](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51881596959/job/160401969551) and [Server 2025](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51885155556) without signing in or setting up an agent. | Keyboard input, restart and offline operation |
 | Orca 1.4.323 | [Setup controls confirmed twice](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51883084563). The visible editor was outside onboarding. No button was pressed. | Establish workspace state before proceeding. No draft verified. |
 | ChatGPT desktop with Codex | No pinned desktop session | Establish a redistributable test setup and sign-in requirements |
 
