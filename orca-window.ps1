@@ -39,7 +39,8 @@ public static class OrcaOwner {
         foreach($n in $nodes){
             $c=$n.Current
             $kind=$c.ControlType.ProgrammaticName.Split('.')[-1]
-            if($c.ProcessId -ne $Owner -or $c.IsPassword -or $kind -in 'Window','Menu','AlertDialog'){exit 22}
+            if($c.ProcessId -ne $Owner){exit 22}
+            if($c.IsPassword){exit 37}
             $rect=$c.BoundingRectangle
             $visible=!$c.IsOffscreen -and !$rect.IsEmpty -and $rect.Width -gt 0 -and $rect.Height -gt 0
             $key=''
@@ -50,7 +51,10 @@ public static class OrcaOwner {
             if(!$visible){continue}
             if($kind -eq 'Document'){$key='document'}
             if($kind -eq 'Edit'){$edits+=$n}
-            if($kind -eq 'Group' -and $c.Name -ceq 'Orca onboarding'){$key='wizard'}
+            if($kind -in 'Group','Window','Dialog' -and $c.Name -ceq 'Orca onboarding'){$key='wizard'}
+            elseif($kind -in 'Window','Dialog','Menu','AlertDialog'){
+                exit (38+[array]::IndexOf(@('Window','Dialog','Menu','AlertDialog'),$kind))
+            }
             if($kind -eq 'Group' -and $c.Name -ceq 'Chat or Terminal'){$key='choice'}
             if($kind -eq 'Text' -and $c.Name -ieq 'Welcome to Orca'){$key='welcome'}
             if($kind -eq 'Button' -and $c.Name -ceq 'Continue'){$key='continue'}
