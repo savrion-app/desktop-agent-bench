@@ -7,11 +7,11 @@ Start with one question. Can a returning user of a public Windows x64 release op
 | Windows release | Evidence on a fresh machine | What still needs checking |
 |---|---|---|
 | Savrion 0.2.0 | [An accessibility edit passed](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51876471122/job/160385479126). One character appeared in the empty New chat field and two later readings were empty after clearing. | Keyboard input, draft state after restart and offline operation |
-| T3 Code 0.1.17 | [Windows Server 2022 reached Home without signing in or setting up an agent](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51878929381/job/160393454310). The screen offered Start without a project. | Open a scratch draft and check the editor. Server 2025 setup is still unverified. |
+| T3 Code 0.1.17 | [The scratch draft retained and cleared a character](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51881596959/job/160401969551) on Server 2022 without signing in or setting up an agent. | Keyboard input, restart and offline operation. Server 2025 setup is still unverified. |
 | Orca 1.4.323 | [The initial screen had welcome and choice controls](OBSERVATIONS.md). | Establish whether a draft can open without a project |
 | ChatGPT desktop with Codex | No pinned desktop session | Establish a redistributable test setup and sign-in requirements |
 
-The [draft check](PILOT.md#savrion-draft-editing-check) ran after startup on an internet-connected Windows Server 2025 runner. It requested no keystrokes or submissions. This result cannot establish time to first input.
+The [Savrion check](PILOT.md#savrion-draft-editing-check) ran on Server 2025. The [T3 check](PILOT.md#t3-scratch-value-test) used forced accessibility and a scratch project behind the Start without a project option. Both ran after startup on internet-connected machines. Neither requested keystrokes or submission. These different conditions cannot establish a head-to-head time to first input.
 
 ## Release register
 
