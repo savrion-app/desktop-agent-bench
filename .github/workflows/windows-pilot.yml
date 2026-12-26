@@ -2,6 +2,11 @@ name: Windows eligibility pilot
 on:
   workflow_dispatch:
     inputs:
+      visible:
+        description: Check window visibility on a disposable desktop before optional launch timing
+        type: choice
+        default: 'off'
+        options: ['off', 'fixture', 'products']
       extended:
         description: With resident and server2025, sample every five seconds for five minutes
         type: boolean
@@ -40,11 +45,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        product: ${{ fromJSON(inputs.smoke && '["control"]' || '["savrion","t3","orca"]') }}
+        product: ${{ fromJSON((inputs.smoke || inputs.visible == 'fixture') && '["control"]' || '["savrion","t3","orca"]') }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - name: Validate pilot settings
+        shell: pwsh
+        run: |
+          if ('${{ inputs.extended && !(inputs.resident && inputs.server2025) }}' -eq 'true') { throw 'Extended requires resident on Server 2025.' }
+          if ('${{ inputs.visible != 'off' && (inputs.resident || inputs.smoke || inputs.discovery || inputs.folder || inputs.diagnostic || inputs.server2025) }}' -eq 'true') { throw 'Window checks run separately.' }
+      - name: Observe a known sequence of synthetic windows
+        if: inputs.visible == 'fixture' || inputs.visible == 'products'
+        env:
+          WINDOW_OBSERVER_DISPOSABLE: '1'
+        shell: pwsh
+        run: ./window-smoke.ps1
       - name: Require EX2 touch and release on this runner
         if: inputs.resident || inputs.smoke || inputs.server2025
         shell: pwsh
@@ -59,7 +75,7 @@ jobs:
         shell: pwsh
         run: ./resident.test.ps1 -SyntheticJob
       - name: Verify the pinned installer and run the selected observation
-        if: ${{ !inputs.smoke }}
+        if: ${{ !inputs.smoke && inputs.visible != 'fixture' }}
         shell: pwsh
         env:
           DISCOVERY_ONLY: ${{ inputs.discovery }}
@@ -67,4 +83,5 @@ jobs:
           INSTALL_ONLY: ${{ inputs.folder }}
           RESIDENT_ONLY: ${{ inputs.resident }}
           EXTENDED: ${{ inputs.extended }}
+          WINDOW_OBSERVER_DISPOSABLE: ${{ inputs.visible == 'products' && '1' || '0' }}
         run: ./pilot.ps1 -Product ${{ matrix.product }} -Discovery:($env:DISCOVERY_ONLY -eq 'true') -Diagnostic:($env:DIAGNOSTIC_ONLY -eq 'true') -InstallOnly:($env:INSTALL_ONLY -eq 'true') -Resident:($env:RESIDENT_ONLY -eq 'true') -Extended:($env:EXTENDED -eq 'true')

@@ -9,6 +9,8 @@ if(!$IsWindows -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
     throw 'Only run this pilot in the manual public hosted workflow.'
 }
 $state='setup'
+$visible=$env:WINDOW_OBSERVER_DISPOSABLE -ceq '1'
+if($visible -and ($Resident -or $InstallOnly -or $Diagnostic -or $Discovery)){throw 'Window checks run separately.'}
 $app=$null
 try {
     $spec=(Get-Content ./pilot.json -Raw | ConvertFrom-Json).$Product
@@ -23,8 +25,10 @@ try {
     $sources=@('windows-fast.cs','job-launch.cs')
     if($Diagnostic){$sources+=@('diagnostic-cpu.cs','diagnostic-bridge.cs')}
     if($Resident){$sources+='resident.cs'}
+    if($visible){$sources+='visible-window.cs'}
     Add-Type -TypeDefinition (($sources | ForEach-Object {Get-Content -LiteralPath $_ -Raw}) -join [Environment]::NewLine)
     if($Diagnostic){. ./diagnostic-functions.ps1}
+    if($visible){[SavrionTrial.WindowObserver]::RequireHosted()}
     if($Resident){
         $state='EX2 smoke'
         $null=[SavrionTrial.JobSource]::RequireEx2()
@@ -94,6 +98,14 @@ try {
     }
     $state='launch'
     $app=[SavrionTrial.Launch]::new($exe,($Discovery -and $Product -eq 'savrion'),($Discovery -and $Product -ne 'savrion'))
+    if($visible){
+        $state='window observation'
+        $report=[SavrionTrial.WindowObserver]::Observe($app)
+        $data=[ordered]@{product=$Product;version=$row.tag;os=[Environment]::OSVersion.Version.ToString();observation=$report}
+        Write-Output ('WINDOWSCAN '+($data|ConvertTo-Json -Compress -Depth 4))
+        if($report.Outcome -ne 'observed' -or $report.Cutoff -or $null -eq $report.ConfirmedMs){throw 'unconfirmed window'}
+        return
+    }
     $first=$null
     while($app.Clock.ElapsedMilliseconds -lt 30000){
         $app.Root.Refresh()

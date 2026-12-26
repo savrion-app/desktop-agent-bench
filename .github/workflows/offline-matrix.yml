@@ -143,6 +143,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $suites = [ordered]@{
+            'visible-window.test.ps1' = '^Passed 32 simulated window checks$'
             'install-tree.test.ps1' = '^PASS install directory checks$'
             'resident.test.ps1' = '^PASS EX2 signal checks, changing roster, baseline exclusion, 10 rejected series$'
             'windows.test.ps1' = '^PASS synthetic process identity,'
