@@ -1,5 +1,13 @@
 # Windows eligibility pilot
 
+## First eligible window
+
+Select `visible=fixture` for the synthetic control only. With `visible=products`, the same control must pass on each machine before installation. It moves a blank test window through hidden, off-screen, minimized and on-screen states, then replaces it. The observer must reject the earlier states, confirm the first on-screen window before replacement and detect the switch. No titles or screen pixels are collected.
+
+The timer starts just before process creation. Every 20 ms the observer looks for a single visible, non-minimized, uncloaked top-level window of the root process with no owner or tool-window flag and a nonempty client area intersecting a monitor. Qualifying child-process windows are flagged separately. FirstObservedMs is the end of the first qualifying scan. A 500 ms streak confirms persistence, and the observer follows up two seconds after detection. An ambiguous scan, a different handle, a missing window or a gap over 60 ms breaks the streak. Check all uncertainty fields before interpreting a record.
+
+This is a window detection diagnostic. It cannot prove the screen has painted, is unobscured, shows a workspace or accepts typing. Setup screens and splashes can qualify. Keep these records separate from early MainWindowHandle timings and withhold rankings.
+
 ## Private resident memory
 
 The [first one-minute observation](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51868369949) showed falling memory use during the measurement. To study this, select `extended` with `resident` and `server2025`. After the same 150-second wait, the pilot takes 60 samples spaced five seconds apart. The reader reports the median of each successive group of 12 observations in order. Report all five windows. A flat tail alone does not establish an idle screen. The reader rejects mixing this schedule with the one-second series.
