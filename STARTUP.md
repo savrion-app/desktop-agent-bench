@@ -1,6 +1,6 @@
 # Native launch to first accepted character
 
-Proposed protocol. No product was installed or measured.
+Proposed matched protocol. The separate [Windows pilot](OBSERVATIONS.md) waits for a verified editor and measures later input. Those trials cannot estimate the success rate at a predetermined launch delay.
 
 ## Try the analysis offline
 

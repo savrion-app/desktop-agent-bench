@@ -184,6 +184,14 @@ For a separate Savrion-only tray check, choose `visible = sav-restore` on Server
 
 [The second tray attempt](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51887843239) detected a window but stopped during exit verification. The launcher now acquires the activation process handle before resuming the process, so a quick exit cannot predate handle acquisition. [The next attempt](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51888319832) confirmed the same window, continuous visibility, second job exit and an empty writable editor at both final checks.
 
+## Single Unicode key
+
+Select `visible=draft-key` and `server2025=true` only. This manual mode uses the timing pilot's first-run setup on two separate disposable machines. It substitutes one Windows Unicode input pair for the marker write. The target must already have focus at both initial reads. No click, focus request, paste, retry or Enter is used. The native call rejects an active IME layout, held modifiers, a popup or a changed foreground owner. Windows can still change focus between a check and dispatch. Run only on a fresh isolated hosted desktop.
+
+The test requests one lowercase x using a single SendInput call with two events. Fewer than two accepted events stops the attempt. The first matching accessibility read must arrive within two seconds. T3 needs both its value and document text to match. The test rechecks focus, identity and retention after a 550 ms wait, clears only the expected marker through the value API, then confirms the original representation twice. Failures stop the job. Discard its VM.
+
+The readback interval starts just before native dispatch checks. It includes test overhead, process scheduling and accessibility polling. It excludes time spent waiting for the editor before dispatch. It cannot measure physical key latency, visible paint or earliest readiness. T3 uses forced accessibility and scratch onboarding. Savrion uses its new chat. Do not rank the products on this procedure.
+
 ## Draft timing
 
 Run the manual Windows pilot with visible=draft-time and server2025=true. Leave other options off. Each product gets a separate fresh hosted machine. This mode removes the long waits before onboarding and between actions. Since 766e35a the first read is immediate on entering each helper. Only empty descendant lists can trigger another read (up to five three-second waits). An ambiguous screen stops the job. No action is retried.

@@ -349,6 +349,7 @@ try {
                         if($orcaWizard -and $check.ExitCode -in (20..41)){$state="Orca wizard check $($check.ExitCode)"}
                         if($setupT3 -and ($check.ExitCode -eq 20 -or ($check.ExitCode -ge 2000 -and $check.ExitCode -lt 5800))){$state="T3 setup guard $($check.ExitCode)"}
                         if($check.ExitCode -in 10,12,13,14,15,16){$state="draft guard $($check.ExitCode)"}
+                        if($draftKey -and $check.ExitCode -in (6001..6022)){$state="key guard $($check.ExitCode)"}
                         throw 'failed'
                     }
                     if($timed){

@@ -21,24 +21,26 @@ public static class SingleMarker {
     [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
     [DllImport("imm32.dll")] static extern bool ImmIsIME(IntPtr layout);
     static bool attempted;
-    public static bool Once(IntPtr hwnd,uint owner) {
-        if(attempted || IntPtr.Size!=8 || hwnd==IntPtr.Zero) return false;
+    public static int Once(IntPtr hwnd,uint owner) {
+        if(attempted || IntPtr.Size!=8 || hwnd==IntPtr.Zero) return 1;
         attempted=true;
         var pair=new Input[]{new Input{type=1,scan=120,flags=4},new Input{type=1,scan=120,flags=6}};
         uint pid;
         var thread=GetWindowThreadProcessId(hwnd,out pid);
-        if(thread==0 || pid!=owner) return false;
+        if(thread==0 || pid!=owner) return 2;
         var layout=GetKeyboardLayout(thread);
-        if(layout==IntPtr.Zero || ImmIsIME(layout)) return false;
+        if(layout==IntPtr.Zero || ImmIsIME(layout)) return 3;
         foreach(var k in new int[]{1,2,4,5,6,13,16,17,18,91,92,160,161,162,163,164,165})
-            if(GetAsyncKeyState(k)<0) return false;
-        return GetLastActivePopup(hwnd)==hwnd && GetForegroundWindow()==hwnd &&
-            SendInput(2,pair,Marshal.SizeOf(typeof(Input)))==2;
+            if(GetAsyncKeyState(k)<0) return 4;
+        if(GetLastActivePopup(hwnd)!=hwnd || GetForegroundWindow()!=hwnd) return 5;
+        return SendInput(2,pair,Marshal.SizeOf(typeof(Input))) == 2 ? 0 : 6;
     }
 }
 '@
 $stamp.key={
     param($field)
+    $stageKey=0
+    try{
     $scratch=$env:T3_MARKER -ceq '1'
     $value=$field.Pattern.Current.Value
     if($scratch){
@@ -47,7 +49,10 @@ $stamp.key={
     }elseif(!$value.Equals('')){throw 'nonempty'}
     if($field.Pattern.Current.IsReadOnly -or (Read-DraftFocus $field.Editor $Window $Owner) -cne 'F'){throw 'route'}
     $stamp.start=[Diagnostics.Stopwatch]::GetTimestamp()
-    if(![SingleMarker]::Once([IntPtr]$Window,$Owner)){throw 'dispatch'}
+    $stageKey=1
+    $dispatchResult=[SingleMarker]::Once([IntPtr]$Window,$Owner)
+    if($dispatchResult -ne 0){exit (6000+$dispatchResult)}
+    $stageKey=2
     $hz=[Diagnostics.Stopwatch]::Frequency
     do{
         $v=$field.Pattern.Current.Value
@@ -65,4 +70,9 @@ $stamp.key={
         if($ok){$stamp.seen=$now;return}
         [Threading.Thread]::Sleep(10)
     }while($true)
+    }catch{
+        $failure=[Array]::IndexOf(@('nonempty','route','unexpected','miss'),$_.Exception.Message)
+        if($failure -ge 0){exit (6010+$failure)}
+        exit (6020+$stageKey)
+    }
 }
