@@ -2,7 +2,7 @@
 # Only allow one structural separator on a new disposable scratch draft.
 function Test-ScratchValue([scriptblock]$Inspect,[scriptblock]$Wait) {
     $id=$null
-    $initial=$null
+    $initialValue=$null
     $textInitial=$null
     foreach($phase in 'initial','write','retained','cleared','settled'){
         if($phase -ne 'initial'){& $Wait}
@@ -17,15 +17,15 @@ function Test-ScratchValue([scriptblock]$Inspect,[scriptblock]$Wait) {
         if($v -isnot [string] -or $t -isnot [string]){throw 'format'}
         if($phase -eq 'initial'){
             if($v -cnotin @('',"`r","`n","`r`n") -or $t -cnotin @('',"`r","`n","`r`n")){throw 'unexpected-initial'}
-            $initial=$v
+            $initialValue=$v
             $textInitial=$t
         }
         if($phase -eq 'retained'){
-            if((!$v.Equals('x') -and !$v.Equals('x'+$initial)) -or
+            if((!$v.Equals('x') -and !$v.Equals('x'+$initialValue)) -or
                (!$t.Equals('x') -and !$t.Equals('x'+$textInitial))){throw 'retention'}
             try{$s.Pattern.SetValue('')}catch{throw 'clear'}
         }else{
-            if(!$v.Equals($initial) -or !$t.Equals($textInitial)){throw "mismatch-$phase"}
+            if(!$v.Equals($initialValue) -or !$t.Equals($textInitial)){throw "mismatch-$phase"}
             if($phase -eq 'write'){try{$s.Pattern.SetValue('x')}catch{throw 'write'}}
         }
     }

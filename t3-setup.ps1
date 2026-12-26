@@ -222,7 +222,12 @@ public static class SetupWindow {
             }catch{
                 $errors=@('identity','changed','readonly','format','unexpected-initial','retention',
                     'clear','write','mismatch-write','mismatch-cleared','mismatch-settled')
-                exit (3441+[array]::IndexOf($errors,$_.Exception.Message))
+                $index=[array]::IndexOf($errors,$_.Exception.Message)
+                if($index -lt 0){
+                    $line=$_.InvocationInfo.ScriptLineNumber
+                    if($line -gt 0 -and $line -lt 300){exit (3500+$line)}
+                }
+                exit (3441+$index)
             }
         }
         exit 0

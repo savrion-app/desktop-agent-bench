@@ -5,7 +5,9 @@ function Invoke-ScratchFixture($v,$t,$fault,$index){
     $pattern|Add-Member ScriptMethod SetValue {param([string]$x) $this.Writes+=$x;$this.Current.Value=$x+$this.V;$this.Readback=$x+$this.T}
     $pattern|Add-Member ScriptMethod GetText {param($n) $this.Readback}
     $s=[pscustomobject]@{Identity='one';Safe=$true;Pattern=$pattern;Text=@{DocumentRange=$pattern};N=0}
+    $initial='root-id'
     $inspect={
+        if($initial -cne 'root-id'){throw 'root scope lost'}
         $s.N++
         if($s.N -eq $index){
             switch($fault){
