@@ -1,0 +1,115 @@
+param([long]$Window,[int]$Owner)
+$ErrorActionPreference='Stop'
+Set-StrictMode -Version Latest
+$stage=20
+try {
+    if($env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or
+       $env:GITHUB_REPOSITORY -cne 'savrion-app/desktop-agent-bench' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or
+       $env:GITHUB_REF -cne 'refs/heads/main' -or $env:T3_SETUP -cne '1' -or !$Window -or $Owner -le 0){exit 20}
+    . "$PSScriptRoot/t3-panel.ps1"
+    Add-Type -AssemblyName WindowsBase,UIAutomationClient,UIAutomationTypes
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class SetupWindow {
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern IntPtr GetLastActivePopup(IntPtr hwnd);
+}
+'@
+    $tree=[Windows.Automation.TreeWalker]::RawViewWalker
+    function Identity($element){
+        $id=$element.GetRuntimeId() -join ','
+        if(!$id -or $element.Current.ProcessId -ne $Owner){throw 'identity'}
+        return $id
+    }
+    function Check-Owner {
+        if([SetupWindow]::GetForegroundWindow().ToInt64() -ne $Window -or
+           [SetupWindow]::GetLastActivePopup([IntPtr]$Window).ToInt64() -ne $Window -or
+           $process.HasExited -or $process.MainWindowHandle.ToInt64() -ne $Window){throw 'owner'}
+    }
+    function Read-Step([int]$step){
+        Check-Owner
+        $root=[Windows.Automation.AutomationElement]::FromHandle([IntPtr]$Window)
+        $rootId=Identity $root
+        if($rootId -cne $initial -or !$root.Current.IsEnabled -or $root.Current.IsOffscreen){throw 'root'}
+        $nodes=$root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
+        if(!$nodes.Count -or $nodes.Count -gt 4000){throw 'nodes'}
+        if(!$step -and !(Get-T3PanelEvidence $root $nodes $Owner).optionalSkipCandidate){throw 'screen'}
+        $target=@('Skip for now','Start without an agent','Add project')[$step]
+        $heading=@('Welcome to T3 Code','Set up your agents','What should we work on?')[$step]
+        $ids=@{}
+        $button=$title=$null
+        foreach($n in $nodes){
+            $c=$n.Current
+            $kind=$c.ControlType.ProgrammaticName.Split('.')[-1]
+            if($c.ProcessId -ne $Owner -or $c.IsPassword -or $kind -in 'Window','Menu','Dialog','AlertDialog'){throw 'conflict'}
+            $rect=$c.BoundingRectangle
+            $shown=!$c.IsOffscreen -and !$rect.IsEmpty -and $rect.Width -gt 0 -and $rect.Height -gt 0
+            if($kind -eq 'Edit' -and $shown){throw 'editor'}
+            $key=''
+            if($kind -eq 'Document'){$key='document'}
+            if($kind -eq 'Button'){
+                $label=[string]$c.Name
+                if($label.Equals($target)){$key='button';$button=$n}
+                elseif($label.Trim() -in 'Skip for now','Start without an agent','Add project'){throw 'competing'}
+                elseif($label.Equals('Start without a project') -and $shown -and $c.IsEnabled){$key='scratch'}
+            }
+            if($kind -eq 'Text'){
+                $label=[string]$c.Name
+                if($label.Equals($heading) -or ($step -eq 1 -and $label.StartsWith('Set up your agents '))){$key='heading';$title=$n}
+                if($label.Equals('Sign in below for the best experience')){$key='caption'}
+            }
+            if($key){
+                if($ids.ContainsKey($key) -or !$shown -or !$c.IsEnabled){throw 'duplicate'}
+                $ids[$key]=Identity $n
+            }
+        }
+        if(!$ids.document -or !$ids.heading -or !$ids.button -or (!$step -ne $ids.ContainsKey('caption')) -or
+           ($step -lt 2 -and $ids.ContainsKey('scratch'))){throw 'landmarks'}
+        foreach($element in @($button,$title)){
+            $cursor=$element
+            $chain=@()
+            for($depth=0;$depth -lt 48;$depth++){
+                $cursor=$tree.GetParent($cursor)
+                $chain+=Identity $cursor
+                if($chain[-1] -ceq $rootId){break}
+            }
+            if($chain[-1] -cne $rootId -or $ids.document -cnotin $chain){throw 'ancestry'}
+            $ids[(Identity $element)]=$chain -join '/'
+        }
+        $fingerprint=($ids.GetEnumerator()|Sort-Object Key|ForEach-Object {$_.Key+'='+$_.Value}) -join '|'
+        if($step -eq 2){return @{Identity=$fingerprint;Scratch=$ids.ContainsKey('scratch')}}
+        $pattern=$button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
+        $bounds=$button.Current.BoundingRectangle
+        $point=[Windows.Point]::new($bounds.X+$bounds.Width/2,$bounds.Y+$bounds.Height/2)
+        $hit=[Windows.Automation.AutomationElement]::FromPoint($point)
+        $matched=$false
+        for($i=0;$i -lt 12;$i++){
+            $id=Identity $hit
+            if($id -ceq $ids.button){$matched=$true;break}
+            if($id -ceq $rootId){break}
+            $hit=$tree.GetParent($hit)
+        }
+        $c=$button.Current
+        Check-Owner
+        if(!$matched -or !$pattern -or (Identity $button) -cne $ids.button -or $c.IsPassword -or !$c.IsEnabled -or
+           !$c.IsKeyboardFocusable -or $c.IsOffscreen -or $c.Name -cne $target -or
+           $c.ControlType.ProgrammaticName -cne 'ControlType.Button' -or !$bounds.Equals($c.BoundingRectangle)){throw 'button'}
+        return @{Identity=$fingerprint;Pattern=$pattern}
+    }
+    $process=[Diagnostics.Process]::GetProcessById($Owner)
+    $initial=Identity ([Windows.Automation.AutomationElement]::FromHandle([IntPtr]$Window))
+    for($i=0;$i -le 2;$i++){
+        $stage=21+3*$i
+        $a=Read-Step $i
+        Start-Sleep -Milliseconds 650
+        $stage++
+        $b=Read-Step $i
+        if($a.Identity -cne $b.Identity){throw 'unstable'}
+        if($i -eq 2){if($b.Scratch){exit 0}else{exit 29}}
+        $stage++
+        $b.Pattern.Invoke()
+        Start-Sleep -Seconds 4
+    }
+    exit 30
+}catch{exit $stage}
