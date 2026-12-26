@@ -25,11 +25,12 @@ try {
         }
         return $false
     }
-    function Inspect-Field {
+    function Inspect-Field([bool]$AllowEmpty=$false) {
         $root=[Windows.Automation.AutomationElement]::FromHandle([IntPtr]$Window)
         if($root.Current.ProcessId -ne $Owner -or $root.Current.IsOffscreen){throw 'root'}
         $rootId=Key $root
         $nodes=$root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
+        if(!$nodes.Count -and $AllowEmpty){return $null}
         if($nodes.Count -gt 4000){throw 'limit'}
         $edit=$heading=$doc=$null
         $items=@(foreach($node in $nodes){
@@ -62,7 +63,19 @@ try {
         exit 0
     }
     $stamp=if($env:DRAFT_TIME -ceq '1'){@{}}else{$null}
-    Test-DraftCycle {Inspect-Field} {Start-Sleep -Milliseconds 550} $stamp
+    $poll=[pscustomobject]@{First=$null}
+    if($null -ne $stamp){
+        for($attempt=0;$attempt -lt 6;$attempt++){
+            if($attempt){Start-Sleep -Seconds 3}
+            $poll.First=Inspect-Field $true
+            if($null -ne $poll.First){break}
+        }
+        if($null -eq $poll.First){throw 'candidate'}
+    }
+    Test-DraftCycle {
+        if($null -ne $poll.First){$poll.First;$poll.First=$null}
+        else{Inspect-Field}
+    } {Start-Sleep -Milliseconds 550} $stamp
     if($null -ne $stamp){[Console]::WriteLine("ticks $($stamp.start) $($stamp.returned) $($stamp.retained)")}
     exit 0
 }catch{

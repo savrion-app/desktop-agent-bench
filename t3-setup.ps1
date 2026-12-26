@@ -255,7 +255,7 @@ public static class SetupWindow {
     $count=$startRoot.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition).Count
     if($count -gt 4000){exit 3300}
     for($attempt=0;$attempt -lt 6;$attempt++){
-        Start-Sleep -Seconds 3
+        if($env:DRAFT_TIME -cne '1' -or $attempt -gt 0){Start-Sleep -Seconds 3}
         $a=Read-Step $i $true
         if($null -ne $a){break}
     }
