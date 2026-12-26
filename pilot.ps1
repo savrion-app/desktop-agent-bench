@@ -212,26 +212,35 @@ try {
             $app.Root.Refresh()
             $window=$app.Root.MainWindowHandle.ToInt64()
             if(!$window -or $app.Root.HasExited){throw 'closed'}
-            $probe=[Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe")
-            $probe.Arguments="-NoProfile -NonInteractive -File ./$helper -Window $window -Owner $($app.Root.Id)"
-            $probe.UseShellExecute=$false
-            $probe.CreateNoWindow=$true
-            $probe.RedirectStandardOutput=$true
-            $probe.RedirectStandardError=$true
-            $check=[Diagnostics.Process]::Start($probe)
-            try{
-                $null=$check.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null)
-                $null=$check.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
-                if(!$check.WaitForExit($(if($setupT3){50000}else{30000}))){$check.Kill($true);throw 'timeout'}
-                $noScratch=$setupT3 -and $check.ExitCode -eq 29
-                if($check.ExitCode -and !$noScratch){
-                    if($setupT3 -and ($check.ExitCode -eq 20 -or ($check.ExitCode -ge 2000 -and $check.ExitCode -lt 5800))){$state="T3 setup guard $($check.ExitCode)"}
-                    if($check.ExitCode -in 10,12,13,14,15,16){$state="draft guard $($check.ExitCode)"}
-                    throw 'failed'
+            $last=if($setupT3){2}else{0}
+            for($phase=0;$phase -le $last;$phase++){
+                if($phase){
+                    Start-Sleep -Seconds 7
+                    $app.Root.Refresh()
+                    if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
                 }
-            }finally{$check.Dispose()}
-            $app.Root.Refresh()
-            if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
+                $probe=[Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe")
+                $probe.Arguments="-NoProfile -NonInteractive -File ./$helper -Window $window -Owner $($app.Root.Id)"
+                if($setupT3){$probe.Arguments+=" -StepIndex $phase"}
+                $probe.UseShellExecute=$false
+                $probe.CreateNoWindow=$true
+                $probe.RedirectStandardOutput=$true
+                $probe.RedirectStandardError=$true
+                $check=[Diagnostics.Process]::Start($probe)
+                try{
+                    $null=$check.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null)
+                    $null=$check.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
+                    if(!$check.WaitForExit($(if($setupT3){50000}else{30000}))){$check.Kill($true);throw 'timeout'}
+                    $noScratch=$setupT3 -and $phase -eq 2 -and $check.ExitCode -eq 29
+                    if($check.ExitCode -and !$noScratch){
+                        if($setupT3 -and ($check.ExitCode -eq 20 -or ($check.ExitCode -ge 2000 -and $check.ExitCode -lt 5800))){$state="T3 setup guard $($check.ExitCode)"}
+                        if($check.ExitCode -in 10,12,13,14,15,16){$state="draft guard $($check.ExitCode)"}
+                        throw 'failed'
+                    }
+                }finally{$check.Dispose()}
+                $app.Root.Refresh()
+                if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
+            }
             if($setupT3){Write-Output "T3SETUP home observed, scratch option detected: $(!$noScratch)"}
             else{Write-Output 'DRAFT local value retained and cleared, keyboard and persistence unverified'}
         }

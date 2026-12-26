@@ -1,4 +1,4 @@
-param([long]$Window,[int]$Owner)
+param([long]$Window,[int]$Owner,[Parameter(Mandatory)][ValidateRange(0,2)][int]$StepIndex)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $stage=20
@@ -33,7 +33,8 @@ public static class SetupWindow {
         $rootId=Identity $root
         if($rootId -cne $initial -or !$root.Current.IsEnabled -or $root.Current.IsOffscreen){throw 'root'}
         $nodes=$root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
-        if(!$nodes.Count -or $nodes.Count -gt 4000){throw 'nodes'}
+        if(!$nodes.Count){throw 'nodes'}
+        if($nodes.Count -gt 4000){exit (3300+$step)}
         if(!$step){
             $panel=Get-T3PanelEvidence $root $nodes $Owner
             $code=3100
@@ -118,19 +119,18 @@ public static class SetupWindow {
     $initial=Identity $startRoot
     $null=$startRoot.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
     Start-Sleep -Seconds 3
-    for($i=0;$i -le 2;$i++){
-        $stage=21+3*$i
-        $a=Read-Step $i
-        Start-Sleep -Milliseconds 650
-        $stage++
-        $b=Read-Step $i
-        if($a.Identity -cne $b.Identity){throw 'unstable'}
-        if($i -eq 2){if($b.Scratch){exit 0}else{exit 29}}
-        $stage++
-        $b.Pattern.Invoke()
-        Start-Sleep -Seconds 7
-    }
-    exit 30
+    $i=$StepIndex
+    $stage=21+3*$i
+    $a=Read-Step $i
+    Start-Sleep -Milliseconds 650
+    $stage++
+    $b=Read-Step $i
+    if($a.Identity -cne $b.Identity){throw 'unstable'}
+    if($i -eq 2){if($b.Scratch){exit 0}else{exit 29}}
+    $stage++
+    $b.Pattern.Invoke()
+    exit 0
+
 }catch{
     $reason=[array]::IndexOf(@('owner','identity','root','nodes','screen','conflict','editor','competing',
         'duplicate','landmarks','ancestry','button','unstable'),$_.Exception.Message)
