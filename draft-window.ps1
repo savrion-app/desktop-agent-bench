@@ -54,9 +54,11 @@ try {
     if($ReadOnly){
         $before=Inspect-Field
         if($before.Pattern.Current.IsReadOnly){throw 'candidate'}
+        if($env:DRAFT_RETURN -ceq '1' -and !$before.Pattern.Current.Value.Equals('')){throw 'value'}
         Start-Sleep -Milliseconds 650
         $after=Inspect-Field
         if($after.Pattern.Current.IsReadOnly -or $before.Identity -cne $after.Identity){throw 'identity'}
+        if($env:DRAFT_RETURN -ceq '1' -and !$after.Pattern.Current.Value.Equals('')){throw 'value'}
         exit 0
     }
     Test-DraftCycle {Inspect-Field} {Start-Sleep -Milliseconds 550}

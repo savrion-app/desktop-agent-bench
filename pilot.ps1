@@ -43,6 +43,10 @@ $setupT3=$env:T3_SETUP -ceq '1'
 $scratchT3=$env:T3_SCRATCH -ceq '1'
 $markerT3=$env:T3_MARKER -ceq '1'
 $draftIdle=$env:DRAFT_IDLE -ceq '1'
+$returnDraft=$env:DRAFT_RETURN -ceq '1'
+if($returnDraft -and ($draftIdle -or (!$draft -and !$markerT3) -or [Environment]::OSVersion.Version.Build -ne 26100)){
+    throw 'Draft return requires one guarded edit on Server 2025.'
+}
 if($draftIdle -and ((!$draft -and !$markerT3) -or [Environment]::OSVersion.Version.Build -ne 26100)){
     throw 'Draft idle requires a guarded edit on Server 2025.'
 }
@@ -81,12 +85,12 @@ try {
     if($joint -or $draftIdle){$sources+='joint.cs'}
     if($visible){$sources+='visible-window.cs'}
     if($startup){$sources+=@('diagnostic-cpu.cs','diagnostic-bridge.cs','startup-members.cs')}
-    if($repeat){$sources+='graceful-close.cs'}
-    if($afterClose){$sources+=@('resident.cs','after-close.cs')}
+    if($repeat -or $returnDraft){$sources+='graceful-close.cs'}
+    if($afterClose -or $returnDraft){$sources+=@('resident.cs','after-close.cs')}
     Add-Type -TypeDefinition (($sources | ForEach-Object {Get-Content -LiteralPath $_ -Raw}) -join [Environment]::NewLine)
     if($Diagnostic){. ./diagnostic-functions.ps1}
     if($visible){[SavrionTrial.WindowObserver]::RequireHosted()}
-    if($Resident -or $afterClose -or $draftIdle){
+    if($Resident -or $afterClose -or $draftIdle -or $returnDraft){
         $state='EX2 smoke'
         $null=[SavrionTrial.JobSource]::RequireEx2()
     }
@@ -153,7 +157,7 @@ try {
         Write-Output ('FOLDER '+($inventory | ConvertTo-Json -Compress))
         return
     }
-    if($repeat){
+    if($repeat -or $returnDraft){
         $state='prelaunch inventory'
         . ./install-tree.ps1
         $before=Read-InstallTree $dest
@@ -226,10 +230,38 @@ try {
             $window=$app.Root.MainWindowHandle.ToInt64()
             if(!$window -or $app.Root.HasExited){throw 'closed'}
             $last=if($scratchT3){3}elseif($setupT3){2}else{0}
-            $endPhase=$last+[int]$draftIdle
+            $endPhase=$last+[int]($draftIdle -or $returnDraft)
             for($phase=0;$phase -le $endPhase;$phase++){
                 $recheck=$phase -gt $last
-                if($recheck){
+                if($recheck -and $returnDraft){
+                    $state='draft close'
+                    $app.Root.Refresh()
+                    if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
+                    $env:WINDOW_RELAUNCH_DISPOSABLE='1'
+                    $gate=[SavrionTrial.WindowObserver]::CloseEditedDraft($app)
+                    if($gate.Outcome -notin 'drained','incomplete'){throw 'close refused'}
+                    $state='draft exit confirmation'
+                    $reading=[SavrionTrial.AfterClose]::Capture($app,$gate,60)
+                    $ended=[SavrionTrial.AfterClose]::ConfirmExit($app,$reading)
+                    $record=[ordered]@{schema='draft-return-v1';product=$Product;version=$row.tag;close=$gate.Outcome;
+                        confirmedExit=$ended;atTimeout=$gate.AfterTimeout;afterMinute=$reading;comparable=$false}
+                    Write-Output ('DRAFTCLOSE '+($record|ConvertTo-Json -Compress -Depth 4))
+                    if(!$ended){return}
+                    $app.Dispose()
+                    $app=$null
+                    $state='draft version recheck'
+                    $null=Compare-InstallScans $before (Read-InstallTree $dest)
+                    if(((Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash -join ',') -cne $original){throw 'payload changed'}
+                    $state='draft return observation'
+                    $app=[SavrionTrial.Launch]::new($exe,$false,$setupT3)
+                    $second=[SavrionTrial.WindowObserver]::Observe($app)
+                    Write-Output ('RETURNWINDOW '+($second|ConvertTo-Json -Compress -Depth 4))
+                    if($second.Outcome -ne 'observed' -or $second.Cutoff -or $null -eq $second.ConfirmedMs){throw 'unconfirmed'}
+                    $app.Root.Refresh()
+                    $window=$app.Root.MainWindowHandle.ToInt64()
+                    if(!$window -or $app.Root.HasExited){throw 'closed'}
+                    $state='restored editor'
+                }elseif($recheck){
                     $state='settle after cleared draft'
                     Start-Sleep -Seconds 150
                     $app.Root.Refresh()
@@ -277,6 +309,10 @@ try {
                 }finally{$check.Dispose()}
                 $app.Root.Refresh()
                 if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
+            }
+            if($returnDraft){
+                Write-Output 'RETURNEDITOR writable empty representation observed twice after relaunch, keyboard readiness unmeasured'
+                return
             }
             if($draftIdle){
                 $sample=ConvertTo-JointProductJson -Trial $trial -Product $Product -Version $row.tag -PeriodMs 5000 -OsVersion ([Environment]::OSVersion.Version.ToString())

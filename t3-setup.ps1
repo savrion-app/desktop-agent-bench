@@ -135,6 +135,10 @@ public static class SetupWindow {
             $c=$edit.Current
             if($c.IsPassword -or !$c.IsEnabled -or !$c.IsKeyboardFocusable -or $c.IsOffscreen -or
                 $c.Name -cne 'Message New thread' -or $c.ControlType.ProgrammaticName -cne 'ControlType.Edit'){exit 3409}
+            if($ReadOnly -and $env:DRAFT_RETURN -ceq '1'){
+                if(!$writable -or !$text -or $pattern.Current.Value -cnotin @('',"`r","`n","`r`n") -or
+                    $text.DocumentRange.GetText(8) -cnotin @('',"`r","`n","`r`n")){exit 3431}
+            }
             return @{Identity=$id;Writable=$writable;Safe=$writable;Pattern=$pattern;Text=$text}
         }
         $target=@('Skip for now','Start without an agent','Add project')[$step]

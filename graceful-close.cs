@@ -129,7 +129,13 @@ namespace SavrionTrial {
             !first.Replaced && first.Ambiguous==0 && !first.ChildEligible &&
             original>65535 && original==current && later.FirstScanPositive && !later.EarlierUncertain;
 
-        public static CloseReport ObserveThenClose(Launch app,bool settled=false) {
+        public static CloseReport ObserveThenClose(Launch app,bool settled=false) =>
+            CloseSession(app,settled,false);
+        public static CloseReport CloseEditedDraft(Launch app) {
+            if(Environment.GetEnvironmentVariable("DRAFT_RETURN")!="1") throw new InvalidOperationException();
+            return CloseSession(app,false,true);
+        }
+        static CloseReport CloseSession(Launch app,bool settled,bool edited) {
             RequireHosted();
             if(Environment.GetEnvironmentVariable("WINDOW_RELAUNCH_DISPOSABLE")!="1" ||
                 app==null || !app.Clock.IsRunning) throw new InvalidOperationException();
@@ -139,7 +145,9 @@ namespace SavrionTrial {
                 // Pin the original Process object to a live, verified handle before sampling.
                 var handle=app.Root.SafeHandle;
                 app.Source.VerifyWindowRoot(handle);
-                result.Trial=ObserveCore(app,out long key);
+                var expected=edited ? app.Root.MainWindowHandle.ToInt64() : 0L;
+                result.Trial=ObserveCore(app,out long key,edited);
+                if(edited && (expected!=key || !result.Trial.FirstScanPositive)) return result;
                 if(settled) {
                     while(app.Clock.ElapsedMilliseconds<30000) {
                         if(app.Root.HasExited) return result;
