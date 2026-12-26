@@ -2,6 +2,10 @@ name: Windows eligibility pilot
 on:
   workflow_dispatch:
     inputs:
+      joint:
+        description: Require joint CPU and memory control on Server 2025
+        type: boolean
+        default: false
       visible:
         description: Check window visibility on a disposable desktop before optional launch timing
         type: choice
@@ -53,6 +57,7 @@ jobs:
       - name: Validate pilot settings
         shell: pwsh
         run: |
+          if ('${{ inputs.joint && !(inputs.server2025 && inputs.smoke) }}' -eq 'true') { throw 'Joint control requires smoke on Server 2025.' }
           if ('${{ inputs.extended && !(inputs.resident && inputs.server2025) }}' -eq 'true') { throw 'Extended requires resident on Server 2025.' }
           if ('${{ inputs.visible != 'off' && (inputs.resident || inputs.smoke || inputs.discovery || inputs.folder || inputs.diagnostic || inputs.server2025) }}' -eq 'true') { throw 'Window checks run separately.' }
       - name: Observe a known sequence of synthetic windows
@@ -74,6 +79,10 @@ jobs:
         if: inputs.resident || inputs.smoke || inputs.server2025
         shell: pwsh
         run: ./resident.test.ps1 -SyntheticJob
+      - name: Verify joint CPU and memory against two synthetic workers
+        if: inputs.joint
+        shell: pwsh
+        run: ./joint.test.ps1 -SyntheticJob
       - name: Verify the pinned installer and run the selected observation
         if: ${{ !inputs.smoke && inputs.visible != 'fixture' }}
         shell: pwsh
