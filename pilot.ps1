@@ -84,6 +84,15 @@ $app=$null
 try {
     $spec=(Get-Content ./pilot.json -Raw | ConvertFrom-Json).$Product
     $row=(Get-Content ./downloads.json -Raw | ConvertFrom-Json).rows[$spec.index]
+    if($env:T3_FOLLOWUP){
+        if($env:T3_FOLLOWUP -cne '0.1.18' -or $Product -cne 't3' -or $setupT3 -or
+           !($InstallOnly -or $repeatMinute)){throw 'Invalid follow-up'}
+        $row.tag='v0.1.18'
+        $row.asset='T3-Code-0.1.18-x64.exe'
+        $row.bytes=435886144
+        $row.release='https://github.com/pingdotgg/t3code/releases/tag/v0.1.18'
+        $spec.sha='e1081e9bf16df07e0db2b3bd590081a57af90f6439c8d815442aaf3059ef9397'
+    }
     if($orcaWizard -and ($row.tag -cne 'v1.4.323' -or $spec.sha -cne 'eb0bcb801d48458f4be079677072821d0cc90f09254e61c173cec2a11f188b15')){throw 'Review wizard first'}
     if($draft -and $row.tag -cne 'v0.2.0'){throw 'Review the new composer first'}
     if($setupT3 -and ($row.tag -cne 'v0.1.17' -or $spec.sha -cne 'f880fbfe8fad8b880a751d4e658ba4e6ca5a4a3129a3f3b3748a1181790263e1')){throw 'Review setup first'}

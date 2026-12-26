@@ -1,0 +1,37 @@
+name: T3 Code 0.1.18 follow-up
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.repository == 'savrion-app/desktop-agent-bench' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        trial: [folder, close]
+    runs-on: ${{ matrix.trial == 'folder' && 'windows-2022' || 'windows-2025' }}
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Inventory the app without launching
+        if: matrix.trial == 'folder'
+        env:
+          T3_FOLLOWUP: '0.1.18'
+        run: ./pilot.ps1 -Product t3 -InstallOnly
+      - name: Check window close with default settings on a fresh machine
+        if: matrix.trial == 'close'
+        env:
+          WINDOW_OBSERVER_DISPOSABLE: '1'
+          WINDOW_RELAUNCH_DISPOSABLE: '1'
+          REPEAT_MINUTE: '1'
+          AFTER_CLOSE: '1'
+          T3_FOLLOWUP: '0.1.18'
+        run: |
+          pwsh -NoProfile -NonInteractive -File ./window-smoke.ps1 -Close -Memory
+          if (!$? -or $LASTEXITCODE) {throw 'Control failed'}
+          ./pilot.ps1 -Product t3
