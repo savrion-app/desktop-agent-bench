@@ -171,9 +171,8 @@ test('CLI validates UTF-8, returns failure status and redacts rejected inputs',(
   }
 })
 
-test('joint evidence requires both controls and exactly one matching trace per pinned job',async()=>{
-  const {reviewJointJobs,reviewSuccessfulJobs}=await import('./resident-evidence.mjs')
-  const jobs=rows().map(({product,version},i)=>({
+function exampleJobs(){
+  return rows().map(({product,version},i)=>({
     product,
     probe:['EX2 Windows 10.0.26100.0 allocation=16777216 commitRise=16777216 earlyRise=0 touchRise=16777216 releaseDrop=16777216',
       'PASS EX2 private working set touch and release'],
@@ -184,6 +183,33 @@ test('joint evidence requires both controls and exactly one matching trace per p
     observation:['Verified '+product+' '+version+', '+[14746427,438090624,274130608][i]+' bytes.',
       'Installer exit 0','First root window observed after 101 ms. Input readiness unknown.',line(fixture(product))]
   }))
+}
+test('draft evidence binds editor and resource checks to one product',async()=>{
+  const {reviewDraftJob}=await import('./resident-evidence.mjs')
+  for(const job of exampleJobs()){
+    assert.throws(()=>reviewDraftJob(job))
+    const product=job.product, t3=product==='t3'
+    const scan={product,version:versions[product],os:'10.0.26100.0',observation:{Outcome:'observed',Cutoff:false,ConfirmedMs:900}}
+    const record={schema:'draft-idle-v1',settleSeconds:150,editorRechecked:true,comparable:false,
+      scratchProject:t3,forcedAccessibility:t3,measurement:fixture(product)}
+    job.observation.splice(2,2,'WINDOWSCAN '+JSON.stringify(scan),'DRAFTIDLE '+JSON.stringify(record),
+      (t3?'T3DRAFT scratch':'DRAFT local')+' value retained and cleared, keyboard and persistence unverified')
+    if(product==='orca'){assert.throws(()=>reviewDraftJob(job));continue}
+    assert.equal(reviewDraftJob(job).overall.samples,60)
+    for(const mutate of [j=>j.observation.pop(),j=>j.observation.reverse(),j=>j.control.pop(),
+      j=>j.observation.push('Pilot incomplete'),j=>j.observation.push(j.observation[3]),
+      j=>j.observation[2]=j.observation[2].replace('observed','timeout'),
+      ...[{editorRechecked:false},{scratchProject:!t3},{forcedAccessibility:!t3},{comparable:true},
+        {settleSeconds:10},{measurement:fixture('orca')}].map(change=>j=>j.observation[3]='DRAFTIDLE '+JSON.stringify({...record,...change}))]){
+      const bad=structuredClone(job)
+      mutate(bad)
+      assert.throws(()=>reviewDraftJob(bad))
+    }
+  }
+})
+test('joint evidence requires both controls and exactly one matching trace per pinned job',async()=>{
+  const {reviewJointJobs,reviewSuccessfulJobs}=await import('./resident-evidence.mjs')
+  const jobs=exampleJobs()
   assert.deepEqual(reviewJointJobs(jobs),jointBatch(rows().map(line)))
   assert.throws(()=>reviewSuccessfulJobs(jobs))
   for(const mutate of [j=>j.control.pop(),j=>j.synthetic.pop(),j=>j.probe.pop(),j=>j.observation.push('JOBPRIVATEWS {}'),

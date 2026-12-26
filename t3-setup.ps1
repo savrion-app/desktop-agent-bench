@@ -30,6 +30,27 @@ public static class SetupWindow {
            [SetupWindow]::GetLastActivePopup([IntPtr]$Window).ToInt64() -ne $Window -or
            $process.HasExited -or $process.MainWindowHandle.ToInt64() -ne $Window){throw 'owner'}
     }
+    # Only a bounded category and flags can cross the helper boundary.
+    # Any mismatch still stops the probe before an action.
+    function Stop-ForeignNode($nodes){
+        try{
+            $type=[Windows.Automation.AutomationElement]
+            foreach($n in $nodes){
+                $pidValue=$n.GetCurrentPropertyValue($type::ProcessIdProperty,$true)
+                if($pidValue -isnot [int]){exit 3612}
+                if($pidValue -eq $Owner){continue}
+                $fw=$n.GetCurrentPropertyValue($type::FrameworkIdProperty,$true)
+                $category=if($fw -isnot [string] -or !$fw){0}elseif($fw -eq 'Win32'){1}elseif($fw -eq 'Chrome'){2}elseif($fw -eq 'XAML'){3}else{4}
+                $control=$n.GetCurrentPropertyValue($type::IsControlElementProperty,$true)
+                $away=$n.GetCurrentPropertyValue($type::IsOffscreenProperty,$true)
+                $focus=$n.GetCurrentPropertyValue($type::IsKeyboardFocusableProperty,$true)
+                $hwnd=$n.GetCurrentPropertyValue($type::NativeWindowHandleProperty,$true)
+                if($control -isnot [bool] -or $away -isnot [bool] -or $focus -isnot [bool] -or $hwnd -isnot [int]){exit (5200+$category)}
+                exit (5000+32*$category+16*[int]($pidValue -eq 0)+8*[int]$control+4*[int]$away+2*[int]$focus+[int]($hwnd -ne 0))
+            }
+        }catch{exit 3612}
+        exit 3612
+    }
     function Read-Step([int]$step,[bool]$allowEmpty){
         Check-Owner
         $root=[Windows.Automation.AutomationElement]::FromHandle([IntPtr]$Window)
@@ -44,6 +65,7 @@ public static class SetupWindow {
         if(!$step){
             $failureCode=0
             $panel=Get-T3PanelEvidence $root $nodes $Owner -FailureCode ([ref]$failureCode)
+            if($failureCode -eq 3612){Stop-ForeignNode $nodes}
             if($failureCode){exit $failureCode}
             $code=3100
             foreach($key in 'complete','skipButton','uniqueSkipButton','visibleSkip','enabledSkip','focusableSkip',
