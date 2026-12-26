@@ -130,8 +130,17 @@ public static class SetupWindow {
     $process=[Diagnostics.Process]::GetProcessById($Owner)
     $startRoot=[Windows.Automation.AutomationElement]::FromHandle([IntPtr]$Window)
     $initial=Identity $startRoot
-    $null=$startRoot.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
-    Start-Sleep -Seconds 3
+    # Electron can initially expose only the outer window. Wait for descendants
+    # before the two strict observations. No action is retried.
+    for($attempt=0;$attempt -lt 6;$attempt++){
+        Check-Owner
+        $startRoot=[Windows.Automation.AutomationElement]::FromHandle([IntPtr]$Window)
+        if((Identity $startRoot) -cne $initial){throw 'root'}
+        $count=$startRoot.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition).Count
+        if($count -gt 4000){exit 3300}
+        Start-Sleep -Seconds 3
+        if($count -gt 0){break}
+    }
     $i=$StepIndex
     $stage=21+3*$i
     $a=Read-Step $i
