@@ -2,6 +2,10 @@ name: Windows eligibility pilot
 on:
   workflow_dispatch:
     inputs:
+      extended:
+        description: With resident and server2025, sample every five seconds for five minutes
+        type: boolean
+        default: false
       server2025:
         description: Use standard Windows Server 2025 for EX2 checks or observations
         type: boolean
@@ -62,4 +66,5 @@ jobs:
           DIAGNOSTIC_ONLY: ${{ inputs.diagnostic }}
           INSTALL_ONLY: ${{ inputs.folder }}
           RESIDENT_ONLY: ${{ inputs.resident }}
-        run: ./pilot.ps1 -Product ${{ matrix.product }} -Discovery:($env:DISCOVERY_ONLY -eq 'true') -Diagnostic:($env:DIAGNOSTIC_ONLY -eq 'true') -InstallOnly:($env:INSTALL_ONLY -eq 'true') -Resident:($env:RESIDENT_ONLY -eq 'true')
+          EXTENDED: ${{ inputs.extended }}
+        run: ./pilot.ps1 -Product ${{ matrix.product }} -Discovery:($env:DISCOVERY_ONLY -eq 'true') -Diagnostic:($env:DIAGNOSTIC_ONLY -eq 'true') -InstallOnly:($env:INSTALL_ONLY -eq 'true') -Resident:($env:RESIDENT_ONLY -eq 'true') -Extended:($env:EXTENDED -eq 'true')

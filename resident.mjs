@@ -4,7 +4,7 @@ import {parseInput} from './report.mjs'
 
 const versions=new Map([['savrion','v0.2.0'],['t3','v0.1.17'],['orca','v1.4.323']])
 const failures=new Set(['membership','identity','counters','timing','read'])
-const period=1000,count=60,epsilon=1e-7
+const count=60,epsilon=1e-7
 function check(value){if(!value)throw Error('Invalid private working set observation')}
 function fields(value,names){
   const keys=names.split(' ')
@@ -14,7 +14,9 @@ function fields(value,names){
 function summarize(record){
   fields(record,'accounting product version os intervals intervalMs screenVerified comparable trial')
   const {accounting,product,version,os,intervals,intervalMs,trial}=record
-  check(accounting==='job-private-ws-v1' && versions.has(product) && versions.get(product)===version)
+  const extended=accounting==='job-private-ws-long-v1'
+  const period=extended ? 5000 : 1000
+  check((extended ? os==='10.0.26100.0' : accounting==='job-private-ws-v1') && versions.has(product) && versions.get(product)===version)
   check(typeof os==='string' && /^10\.0\.(20348|26100)\.0$/.test(os))
   check(intervals===count && intervalMs===period && record.screenVerified===false && record.comparable===false)
   fields(trial,'Complete Failure FailureIndex Samples')
@@ -49,6 +51,12 @@ function summarize(record){
     priorScan=scan
     values.push(bytes)
   }
+  if(extended){
+    head.minuteMediansBytes=Array.from({length:5},(_,i)=>{
+      const block=values.slice(i*12,i*12+12).sort((a,b)=>a-b)
+      return block[5]/2+block[6]/2
+    })
+  }
   values.sort((a,b)=>a-b)
   return {...head,complete:true,failure:null,failureIndex:null,privateWorkingSetBytes:{
     median:values[29]/2+values[30]/2,min:values[0],max:values[59]}}
@@ -63,6 +71,7 @@ export function readResident(text){
 export function residentBatch(lines){
   check(Array.isArray(lines) && lines.length===versions.size)
   const reports=lines.map(readResident)
+  check(new Set(reports.map(r=>r.accounting)).size===1)
   check(new Set(reports.map(r=>r.product)).size===versions.size && new Set(reports.map(r=>r.os)).size===1)
   return {comparable:false,products:[...versions.keys()].map(p=>reports.find(r=>r.product===p))}
 }

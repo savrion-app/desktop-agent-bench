@@ -2,6 +2,8 @@
 
 ## Private resident memory
 
+The [first one-minute observation](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51868369949) showed falling memory use during the measurement. To study this, select `extended` with `resident` and `server2025`. After the same 150-second wait, the pilot takes 60 samples spaced five seconds apart. The reader reports the median of each successive group of 12 observations in order. Report all five windows. A flat tail alone does not establish an idle screen. The reader rejects mixing this schedule with the one-second series.
+
 On the public Windows pilot workflow, select `server2025` and `smoke` to check the counters without installing products. Then use `server2025` and `resident` for a separate session per pinned app. The checks repeat on each fresh machine before downloading anything. Unsupported or ambiguous counters stop the job. The app process environment asks for telemetry opt-out through DO_NOT_TRACK and ORCA_TELEMETRY_DISABLED. These flags do not guarantee network isolation.
 
 The control commits 16 MiB, touches every page and releases it. Commitment must rise before touching, while private working set must rise on touch and drop on release, each within 4 MiB tolerance. A separate control verifies the sampler on two synthetic workers plus their console hosts.

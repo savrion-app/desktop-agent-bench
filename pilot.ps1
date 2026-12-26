@@ -1,4 +1,5 @@
-param([Parameter(Mandatory)][ValidateSet('savrion','t3','orca')][string]$Product,[switch]$Discovery,[switch]$Diagnostic,[switch]$InstallOnly,[switch]$Resident)
+param([Parameter(Mandatory)][ValidateSet('savrion','t3','orca')][string]$Product,[switch]$Discovery,[switch]$Diagnostic,[switch]$InstallOnly,[switch]$Resident,[switch]$Extended)
+if($Extended -and (!$Resident -or [Environment]::OSVersion.Version.Build -ne 26100)){throw 'Extended mode requires resident on Server 2025.'}
 if(([int][bool]$Discovery + [int][bool]$Diagnostic + [int][bool]$InstallOnly + [int][bool]$Resident) -gt 1){throw 'Select one mode only.'}
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
@@ -147,11 +148,13 @@ try {
     }
     if($Resident){
         $state='private working set'
-        $trial=[SavrionTrial.ResidentObserver]::Observe($app,60,1000)
+        $period=if($Extended){5000}else{1000}
+        $trial=[SavrionTrial.ResidentObserver]::Observe($app,60,$period)
         $app.Root.Refresh()
         if($app.Root.HasExited -or $app.Root.MainWindowHandle -ne $measuredWindow){throw 'window changed'}
         $data=[ordered]@{accounting='job-private-ws-v1';product=$Product;version=$row.tag;os=[Environment]::OSVersion.Version.ToString()
-            intervals=60;intervalMs=1000;screenVerified=$false;comparable=$false;trial=$trial}
+            intervals=60;intervalMs=$period;screenVerified=$false;comparable=$false;trial=$trial}
+        if($Extended){$data.accounting='job-private-ws-long-v1'}
         Write-Output ('JOBPRIVATEWS '+($data | ConvertTo-Json -Compress -Depth 6))
         if(!$trial.Complete){throw 'incomplete'}
         return

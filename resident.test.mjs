@@ -18,6 +18,23 @@ const reject=change=>{
   assert.throws(()=>parse(r),{message:'Invalid private working set observation'})
 }
 const rows=()=>Object.keys(versions).map(p=>fixture(p))
+test('five-minute sessions preserve chronological groups and refuse mixed schedules',()=>{
+  const all=rows()
+  for(const record of all){
+    record.accounting='job-private-ws-long-v1'
+    record.intervalMs=5000
+    for(const s of record.trial.Samples)s.ElapsedMs=5000
+  }
+  const result=residentBatch(all.map(line))
+  assert.equal(result.comparable,false)
+  assert.deepEqual(result.products[0].minuteMediansBytes,[53.5,41.5,29.5,17.5,5.5].map(x=>5e9+x))
+  assert.throws(()=>residentBatch([line(fixture()),...all.slice(1).map(line)]))
+  for(const bad of [{intervalMs:1000},{os:'10.0.20348.0'},{accounting:'job-private-ws-v1'}]){
+    assert.throws(()=>parse({...all[0],...bad}))
+  }
+  all[0].trial.Samples[20].ElapsedMs=11000
+  assert.throws(()=>parse(all[0]))
+})
 test('60 sorted numeric observations, midpoint median, positive safe bytes and varying process count',()=>{
   const r=fixture()
   assert.deepEqual(parse(r).privateWorkingSetBytes,{min:5e9,median:5e9+29.5,max:5e9+59})
