@@ -225,7 +225,7 @@ try {
                 if(!$check.WaitForExit(30000)){$check.Kill($true);throw 'timeout'}
                 $noScratch=$setupT3 -and $check.ExitCode -eq 29
                 if($check.ExitCode -and !$noScratch){
-                    if($setupT3 -and $check.ExitCode -in (20..28)){$state="T3 setup guard $($check.ExitCode)"}
+                    if($setupT3 -and ($check.ExitCode -eq 20 -or $check.ExitCode -in (2000..2813))){$state="T3 setup guard $($check.ExitCode)"}
                     if($check.ExitCode -in 10,12,13,14,15,16){$state="draft guard $($check.ExitCode)"}
                     throw 'failed'
                 }

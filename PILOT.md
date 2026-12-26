@@ -113,3 +113,9 @@ Select `visible = draft` on Server 2025. Only the pinned Savrion 0.2.0 build run
 After two empty readings, request a single local x through ValuePattern. After at least 550 ms, require that exact value before clearing the same editor. Require two further empty readings, each after a delay of at least 550 ms. No keyboard events, clipboard, focus changes or submit actions are requested. The helper does not print control values or names. A failed trial stops the job and discards the VM, with no attempt to overwrite a changed target.
 
 This checks the accessibility value only. The samples cannot prove continuous retention, keyboard input, React state, lack of queued work, cleanup across launches or readiness at a particular time. This is separate from the synthetic [input model](INPUT-GATE.md). Run `./draft-cycle-check.ps1` for the offline mock tests.
+
+## T3 Code optional onboarding
+
+Select `visible = t3-setup` on Server 2025. The manual workflow installs only T3 Code 0.1.17 on a fresh machine and enables Electron accessibility for discovery. This mode does not produce launch timings. It checks the sign-in caption, welcome heading and unique **Skip for now** button, then looks for the setup heading and **Start without an agent**. These two optional actions can save onboarding choices inside the disposable profile.
+
+The helper checks the owned foreground window, documents, control identities and button hit targets twice per step. Only UI Automation Invoke is used. It never requests sign-in, provider installation, project creation, keyboard entry or a chat submission. A failure ends the attempt without retrying an action. A successful home observation requires the **What should we work on?** heading and **Add project**. It records whether **Start without a project** was offered and stops there. The offer alone cannot establish that the composer opens.

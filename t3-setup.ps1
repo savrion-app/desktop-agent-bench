@@ -36,7 +36,7 @@ public static class SetupWindow {
         if(!$nodes.Count -or $nodes.Count -gt 4000){throw 'nodes'}
         if(!$step -and !(Get-T3PanelEvidence $root $nodes $Owner).optionalSkipCandidate){throw 'screen'}
         $target=@('Skip for now','Start without an agent','Add project')[$step]
-        $heading=@('Welcome to T3 Code','Set up your agents','What should we work on?')[$step]
+        $heading=@('Welcome to T3 Code','Set up your agents.','What should we work on?')[$step]
         $ids=@{}
         $button=$title=$null
         foreach($n in $nodes){
@@ -56,7 +56,7 @@ public static class SetupWindow {
             }
             if($kind -eq 'Text'){
                 $label=[string]$c.Name
-                if($label.Equals($heading) -or ($step -eq 1 -and $label.StartsWith('Set up your agents '))){$key='heading';$title=$n}
+                if($label.Trim().Equals($heading) -or ($step -eq 1 -and $label -cmatch '^Set up your agents on .+\.$')){$key='heading';$title=$n}
                 if($label.Equals('Sign in below for the best experience')){$key='caption'}
             }
             if($key){
@@ -112,4 +112,9 @@ public static class SetupWindow {
         Start-Sleep -Seconds 4
     }
     exit 30
-}catch{exit $stage}
+}catch{
+    $reason=[array]::IndexOf(@('owner','identity','root','nodes','screen','conflict','editor','competing',
+        'duplicate','landmarks','ancestry','button','unstable'),$_.Exception.Message)
+    if($reason -lt 0){$reason=13}
+    exit ($stage*100+$reason)
+}
