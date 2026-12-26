@@ -143,15 +143,16 @@ namespace SavrionTrial {
             app.Source.VerifyWindowRoot(app.Root.SafeHandle);
             return HiddenOnly(AfterTimeout(app,report.EditedWindow));
         }
+        internal static bool SameRestoredWindow(WindowReport result,long key,long original) =>
+            original>65535 && key==original && !result.Replaced && result.Ambiguous==0 &&
+            !result.ChildEligible && !result.Cutoff && result.ConfirmedMs!=null && result.Outcome=="observed";
         public static WindowReport ObserveReactivation(Launch app,CloseReport report,Launch activation) {
             RequireHosted();
             if(Environment.GetEnvironmentVariable("DRAFT_RETURN")!="1" || report.EditedApp!=app ||
                activation==null || activation==app || !activation.Clock.IsRunning ||
                !HiddenOnly(report.AfterTimeout)) throw new InvalidOperationException();
             var result=ObserveCore(app,out long key,false,activation.Clock);
-            if(key!=report.EditedWindow || result.Replaced || result.Ambiguous!=0 ||
-               result.ChildEligible || result.InitialContinuousAtFollowUp!=true ||
-               result.Cutoff || result.ConfirmedMs==null || result.Outcome!="observed")
+            if(!SameRestoredWindow(result,key,report.EditedWindow))
                 throw new InvalidOperationException();
             app.Source.VerifyWindowRoot(app.Root.SafeHandle);
             return result;

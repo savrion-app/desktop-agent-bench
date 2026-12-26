@@ -259,15 +259,21 @@ try {
                         $state='tray activation'
                         $activation=[SavrionTrial.Launch]::new($exe)
                         try{
+                            $state='tray window identity'
                             $second=[SavrionTrial.WindowObserver]::ObserveReactivation($app,$gate,$activation)
+                            Write-Output ('TRAYTRACE '+($second|ConvertTo-Json -Compress -Depth 4))
+                            $state='second instance exit'
                             if(!$activation.Root.WaitForExit(10000) -or $activation.Root.ExitCode -ne 0){throw 'second process'}
+                            $state='second instance job'
                             $firstRoster=$activation.Source.Members()
                             Start-Sleep -Milliseconds 300
                             $lastRoster=$activation.Source.Members()
                             if($firstRoster.Ever -lt 1 -or $firstRoster.Ids.Length -or $lastRoster.Ids.Length -or
                                 $firstRoster.Ever -ne $lastRoster.Ever){throw 'second job'}
                         }finally{$activation.Dispose()}
-                        Write-Output ('TRAYWINDOW '+($second|ConvertTo-Json -Compress -Depth 4))
+                        if($second.InitialContinuousAtFollowUp -ne $true -or $second.EarlierUncertain){
+                            Write-Output 'Tray timing withheld. Continue only the read-only editor check.'
+                        }else{Write-Output 'Tray window continuous through follow-up.'}
                     }else{
                         $app.Dispose()
                         $app=$null

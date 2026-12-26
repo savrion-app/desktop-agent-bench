@@ -46,6 +46,9 @@ namespace SavrionTrial {
             Assert(Sole(Win(),hidden));
             var ok=Success(out long real);
             Assert(real==key && ok.ConfirmedMs==501 && ok.FollowUpMs==2001);
+            Assert(WindowObserver.SameRestoredWindow(ok,real,key));
+            Assert(!WindowObserver.SameRestoredWindow(ok,real,key+1));
+            Assert(!WindowObserver.SameRestoredWindow(ok,0,0));
             var stable=Success(out long same);
             Assert(WindowObserver.Matches(ok,real,stable,same));
             Assert(!WindowObserver.Matches(ok,real,stable,same+1));
