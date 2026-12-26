@@ -144,6 +144,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $suites = [ordered]@{
             'install-tree.test.ps1' = '^PASS install directory checks$'
+            'resident.test.ps1' = '^PASS EX2 signal checks, changing roster, baseline exclusion, 10 rejected series$'
             'windows.test.ps1' = '^PASS synthetic process identity,'
             'windows-fast.test.ps1' = '^PASS synthetic steady and changing trials'
             'diagnostic-test.ps1' = '^\d+ synthetic cases passed$'

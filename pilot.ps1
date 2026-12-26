@@ -1,5 +1,5 @@
-param([Parameter(Mandatory)][ValidateSet('savrion','t3','orca')][string]$Product,[switch]$Discovery,[switch]$Diagnostic,[switch]$InstallOnly)
-if(([int][bool]$Discovery + [int][bool]$Diagnostic + [int][bool]$InstallOnly) -gt 1){throw 'Select one mode only.'}
+param([Parameter(Mandatory)][ValidateSet('savrion','t3','orca')][string]$Product,[switch]$Discovery,[switch]$Diagnostic,[switch]$InstallOnly,[switch]$Resident)
+if(([int][bool]$Discovery + [int][bool]$Diagnostic + [int][bool]$InstallOnly + [int][bool]$Resident) -gt 1){throw 'Select one mode only.'}
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 if(!$IsWindows -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
@@ -21,8 +21,13 @@ try {
     $state='compile'
     $sources=@('windows-fast.cs','job-launch.cs')
     if($Diagnostic){$sources+=@('diagnostic-cpu.cs','diagnostic-bridge.cs')}
+    if($Resident){$sources+='resident.cs'}
     Add-Type -TypeDefinition (($sources | ForEach-Object {Get-Content -LiteralPath $_ -Raw}) -join [Environment]::NewLine)
     if($Diagnostic){. ./diagnostic-functions.ps1}
+    if($Resident){
+        $state='EX2 smoke'
+        $null=[SavrionTrial.JobSource]::RequireEx2()
+    }
     $state='download'
     $url='https://github.com/'+$row.repo+'/releases/download/'+$row.tag+'/'+$row.asset
     Invoke-WebRequest -Uri $url -OutFile $installer -TimeoutSec 180
@@ -138,6 +143,17 @@ try {
         if($app.Root.HasExited -or $app.Root.MainWindowHandle -ne $measuredWindow){throw 'window changed'}
         Write-Output "CPUDIAG $json"
         if(!($json | ConvertFrom-Json).complete){throw 'incomplete'}
+        return
+    }
+    if($Resident){
+        $state='private working set'
+        $trial=[SavrionTrial.ResidentObserver]::Observe($app,60,1000)
+        $app.Root.Refresh()
+        if($app.Root.HasExited -or $app.Root.MainWindowHandle -ne $measuredWindow){throw 'window changed'}
+        $data=[ordered]@{accounting='job-private-ws-v1';product=$Product;version=$row.tag;os=[Environment]::OSVersion.Version.ToString()
+            intervals=60;intervalMs=1000;screenVerified=$false;comparable=$false;trial=$trial}
+        Write-Output ('JOBPRIVATEWS '+($data | ConvertTo-Json -Compress -Depth 6))
+        if(!$trial.Complete){throw 'incomplete'}
         return
     }
     $trial=[SavrionTrial.Observer]::ObserveJob($app.Source,60,1000)

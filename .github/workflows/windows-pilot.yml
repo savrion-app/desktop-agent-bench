@@ -2,6 +2,18 @@ name: Windows eligibility pilot
 on:
   workflow_dispatch:
     inputs:
+      server2025:
+        description: Use standard Windows Server 2025 for EX2 checks or observations
+        type: boolean
+        default: false
+      resident:
+        description: Check EX2 and run a separate private working-set observation
+        type: boolean
+        default: false
+      smoke:
+        description: Run the synthetic EX2 checks only, without an installer
+        type: boolean
+        default: false
       folder:
         description: Measure the install folder and stop before launching the app
         type: boolean
@@ -19,20 +31,35 @@ permissions:
 jobs:
   inspect:
     if: github.repository == 'savrion-app/desktop-agent-bench' && github.ref == 'refs/heads/main' && github.event.repository.private == false
-    runs-on: windows-2022
+    runs-on: ${{ inputs.server2025 && 'windows-2025' || 'windows-2022' }}
     timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        product: [savrion, t3, orca]
+        product: ${{ fromJSON(inputs.smoke && '["control"]' || '["savrion","t3","orca"]') }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - name: Require EX2 touch and release on this runner
+        if: inputs.resident || inputs.smoke || inputs.server2025
+        shell: pwsh
+        run: |
+          if ('${{ inputs.server2025 && !(inputs.smoke || inputs.resident) }}' -eq 'true') { throw 'Use the standard pilot image.' }
+          if ('${{ inputs.folder || inputs.discovery || inputs.diagnostic || (inputs.smoke && inputs.resident) }}' -eq 'true') {
+            throw 'Select one mode only.'
+          }
+          ./resident-smoke.ps1
+      - name: Verify synthetic job coverage
+        if: inputs.resident || inputs.smoke || inputs.server2025
+        shell: pwsh
+        run: ./resident.test.ps1 -SyntheticJob
       - name: Verify the pinned installer and run the selected observation
+        if: ${{ !inputs.smoke }}
         shell: pwsh
         env:
           DISCOVERY_ONLY: ${{ inputs.discovery }}
           DIAGNOSTIC_ONLY: ${{ inputs.diagnostic }}
           INSTALL_ONLY: ${{ inputs.folder }}
-        run: ./pilot.ps1 -Product ${{ matrix.product }} -Discovery:($env:DISCOVERY_ONLY -eq 'true') -Diagnostic:($env:DIAGNOSTIC_ONLY -eq 'true') -InstallOnly:($env:INSTALL_ONLY -eq 'true')
+          RESIDENT_ONLY: ${{ inputs.resident }}
+        run: ./pilot.ps1 -Product ${{ matrix.product }} -Discovery:($env:DISCOVERY_ONLY -eq 'true') -Diagnostic:($env:DIAGNOSTIC_ONLY -eq 'true') -InstallOnly:($env:INSTALL_ONLY -eq 'true') -Resident:($env:RESIDENT_ONLY -eq 'true')

@@ -1,4 +1,4 @@
-// For the dedicated, disposable macos-15 hosted job only. No UI, screenshots or input.
+// For the dedicated, disposable macos-15 or macos-26 hosted job only.
 import AppKit
 import CoreGraphics
 import Darwin
@@ -26,6 +26,8 @@ struct DisplayCheck {
         #if os(macOS) && arch(arm64)
         let e = ProcessInfo.processInfo.environment
         let repo = "savrion-app/desktop-agent-bench"
+        let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+        guard [15, 26].contains(major), e["BENCH_EXPECTED_MAJOR"] == String(major) else { return false }
         return e["GITHUB_ACTIONS"] == "true" && e["RUNNER_ENVIRONMENT"] == "github-hosted" &&
             e["RUNNER_OS"] == "macOS" && e["RUNNER_ARCH"] == "ARM64" &&
             e["GITHUB_REPOSITORY"] == repo && e["GITHUB_REF"] == "refs/heads/main" &&
@@ -93,10 +95,26 @@ struct DisplayCheck {
         print(label, "points", mode.width, mode.height, "pixels", mode.pixelWidth, mode.pixelHeight,
               "Hz", mode.refreshRate, "scale", a.scale, "visible x y w h",
               a.visible.minX, a.visible.minY, a.visible.width, a.visible.height, "targetFits", a.fits)
+        print("Target overrun left top right bottom in points",
+              max(0, a.visible.minX - a.target.minX), max(0, a.target.maxY - a.visible.maxY),
+              max(0, a.target.maxX - a.visible.maxX), max(0, a.visible.minY - a.target.minY))
+    }
+
+    static func geometryChecks() -> Bool {
+        func test(_ height: CGFloat, _ bottom: CGFloat, _ right: CGFloat = 0) -> Area {
+            Area(frame: CGRect(x: 0, y: 0, width: 1920, height: height),
+                 visible: CGRect(x: 0, y: bottom, width: 1920 - right, height: height - bottom - 25),
+                 scale: 1)
+        }
+        let observed = test(1080, 73)
+        return observed.target == CGRect(x: 80, y: 20, width: 1600, height: 1000) &&
+            !observed.fits && test(1080, 20).fits && !test(1080, 21).fits &&
+            !test(1132, 73).fits && test(1133, 73).fits && !test(1133, 73, 241).fits
     }
 
     static func probe() -> Int32 {
         guard allowed() else { print("Refused outside dedicated hosted job"); return 1 }
+        guard geometryChecks() else { print("Synthetic rectangle checks failed"); return 2 }
         _ = NSApplication.shared.setActivationPolicy(.prohibited)
         let id = CGMainDisplayID()
         var online: UInt32 = 0
@@ -109,10 +127,20 @@ struct DisplayCheck {
         guard let all = CGDisplayCopyAllDisplayModes(id, nil) as? [CGDisplayMode] else {
             print("No modes available"); return 2
         }
-        // Prefer spare room for the Dock. Try one supported mode only.
+        // Prefer a taller mode when a bottom reservation dominates. The initial
+        // insets only guide selection. Remeasure after the switch before passing.
         let candidates = all.filter { eligible($0) && !same($0, original) }
+        let bottom = Int(ceil(before.visible.minY - before.frame.minY))
+        let right = Int(ceil(before.frame.maxX - before.visible.maxX))
+        func clearance(_ m: CGDisplayMode) -> Int {
+            min(m.width - 1680 - right, m.height - 1060 - bottom)
+        }
+        print("Eligible alternatives", candidates.count,
+              "maximum logical height", candidates.map { $0.height }.max() ?? 0)
         guard let selected = candidates.max(by: {
-            min($0.width - 1680, $0.height - 1060) < min($1.width - 1680, $1.height - 1060)
+            if clearance($0) != clearance($1) { return clearance($0) < clearance($1) }
+            if $0.height != $1.height { return $0.height < $1.height }
+            return $0.width < $1.width
         }), area(id, original) == before else { print("No suitable change"); return 2 }
 
         var status: Int32 = 2

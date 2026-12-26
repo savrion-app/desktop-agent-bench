@@ -1,12 +1,17 @@
 name: Mac geometry and ADEMark build
 on:
   workflow_dispatch:
+    inputs:
+      geometry26:
+        description: Test temporary geometry only on a disposable standard macOS 26 runner
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   display:
     if: github.repository == 'savrion-app/desktop-agent-bench' && github.ref == 'refs/heads/main' && github.event.repository.private == false
-    runs-on: macos-15
+    runs-on: ${{ inputs.geometry26 && 'macos-26' || 'macos-15' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -15,11 +20,12 @@ jobs:
       - name: Test temporary desktop geometry and restore
         env:
           BENCH_DISPOSABLE_DISPLAY: public-hosted-opt-in
+          BENCH_EXPECTED_MAJOR: ${{ inputs.geometry26 && '26' || '15' }}
         run: |
           swiftc -parse-as-library DisplayCheck.swift -o "$RUNNER_TEMP/check"
           "$RUNNER_TEMP/check"
   native:
-    if: github.repository == 'savrion-app/desktop-agent-bench' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    if: "!inputs.geometry26 && github.repository == 'savrion-app/desktop-agent-bench' && github.ref == 'refs/heads/main' && github.event.repository.private == false"
     runs-on: macos-26
     permissions: {}
     timeout-minutes: 10
