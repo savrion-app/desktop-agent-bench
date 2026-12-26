@@ -2,6 +2,21 @@
 
 Each app ran on a separate Windows Server 2025 machine with four logical processors. No agent accounts or live prompts were used. **The apps opened on different screens.** The repeat found signs of a new chat in Savrion and a welcome screen in Orca. T3 Code's screen was unclear. None of these screens was independently verified.
 
+## After editing and clearing a draft
+
+[Savrion 0.2.0](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51883538416/job/160408297491) retained and cleared a single character through Windows accessibility. After 150 seconds, we collected 60 five-second intervals on a four-processor Windows Server 2025 runner. The same window remained at the endpoints and two final scans found a writable editor. We did not verify continuous screen identity, physical keystrokes or a real agent workload.
+
+| Savrion | Minute 1 | Minute 2 | Minute 3 | Minute 4 | Minute 5 | Full session |
+|---|---:|---:|---:|---:|---:|---:|
+| Median private resident memory (MB) | 65.1 | 62.0 | 54.7 | 54.0 | 48.1 | 54.7 |
+| Mean CPU (% of machine) | 0.150 | 0.176 | 0.150 | 0.039 | 0.091 | 0.121 |
+
+This is one run. Private resident memory excludes shared pages and differs from total RAM. The full-session median uses the original 60 readings. CPU totals 1.453 seconds over 300 seconds on four logical processors.
+
+[The paired workflow failed](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51883538416) because T3 stopped at the first onboarding ownership check. No T3 resource measurement resulted. Orca did not qualify for this test. [Replay data](draft-savrion-51883538416.json) · [Method](PILOT.md#resources-after-clearing-a-draft)
+
+Run `node --input-type=module -e "import {reviewDraftJob} from './resident-evidence.mjs'; import data from './draft-savrion-51883538416.json' with {type:'json'}; console.log(reviewDraftJob(data.job))"` from the repository root.
+
 ## Five minutes after settling
 
 After 150 seconds of settling, we took 60 readings at five-second intervals. RAM is the median private resident memory of the tracked process tree in decimal MB. CPU is its mean share of the whole machine. Use the two runs to see variability within each app. Comparing idle performance requires matched screens and hardware.
