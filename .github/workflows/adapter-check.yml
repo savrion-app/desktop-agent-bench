@@ -1,0 +1,56 @@
+name: Check draft ADEMark registration
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  registry:
+    if: github.repository == 'savrion-app/desktop-agent-bench' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - name: Check pinned source and apply registration to a disposable checkout
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          pin=eb03592b4bd622a1a50d0f75c0cb9a7fd17ea2e6
+          git init -q
+          git -c credential.helper= fetch -q --depth=1 --no-tags https://github.com/savrion-app/desktop-agent-bench.git "$GITHUB_SHA"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git show FETCH_HEAD:adapters/savrion-0.2.0.patch > registration.patch
+          echo '26da2ed444cb3dc2798fc06640502cd55d5cb4b8c35f43e30cfbf53ad98517c8  registration.patch' | shasum -a 256 -c -
+          git init -q upstream
+          cd upstream
+          git -c credential.helper= fetch -q --depth=1 --no-tags https://github.com/zqkra/ademark.git "$pin"
+          test "$(git rev-parse FETCH_HEAD)" = "$pin"
+          git -c core.autocrlf=false checkout -q --detach FETCH_HEAD
+          git apply --check ../registration.patch
+          git apply ../registration.patch
+          git diff --check
+      - name: Run four registry tests and two CLI tests without an app or account
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$(uname -sm)" in
+            "Darwin arm64") platform=darwin-aarch64; sha=f194c2c97c18cf3b1e55b5be86bcc6f31d8fb614e196da266986df44027e6e67 ;;
+            "Linux x86_64") platform=linux-x64; sha=a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e ;;
+            *) exit 1 ;;
+          esac
+          d=$(mktemp -d "$RUNNER_TEMP/registry.XXXXXXXX")
+          mkdir "$d/home"
+          curl -fsSL --proto '=https' --proto-redir '=https' -o "$d/bun.zip" "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-$platform.zip"
+          echo "$sha  $d/bun.zip" | shasum -a 256 -c -
+          unzip -q "$d/bun.zip" -d "$d"
+          cd upstream/bench
+          run_bun() {
+            env -i HOME="$d/home" TMPDIR="$d" PATH=/usr/bin:/bin:/usr/sbin:/sbin NO_COLOR=1 "$d/bun-$platform/bun" "$@"
+          }
+          run_bun test ./test/adapters.test.ts ./test/cli.test.ts -t '^(registry |cli (adapter list prints the 19 adapter IDs|order is stable for a seed)$)' 2>&1 | tee "$d/log"
+          grep -Eq '^[[:space:]]*6 pass$' "$d/log"
+          run_bun cli.ts adapter list | grep -E '^savrion[[:space:]]'

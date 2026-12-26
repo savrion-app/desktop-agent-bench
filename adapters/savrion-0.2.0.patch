@@ -1,0 +1,152 @@
+diff --git a/ADES.md b/ADES.md
+index 54fd54b..182329d 100644
+--- a/ADES.md
++++ b/ADES.md
+@@ -816,6 +816,23 @@ Adapter `codex-app`:
+ | `quit` | default |
+ | `processes` | unknown, find in pilot |
+ 
++### 3.18 Savrion
++
++| Field | Value |
++|---|---|
++| Adapter ID | `savrion` (`bench/adapters/savrion.ts`) |
++| Maker, URL | Savrion team, https://github.com/savrion-app/savrion |
++| Version | [0.2.0](https://github.com/savrion-app/savrion/releases/tag/v0.2.0), baseline |
++| On bench Mac | Unverified |
++| Family | NATIVE (Tauri 2, WebKit and a Rust engine) |
++| App | Savrion.app, `dev.savrion.desktop`, executable `savrion` |
++| Data to move aside | Default `~/.savrion` in the disposable account. Verify other WebKit and application data before a reset. |
++| Agents | Claude Code and Codex |
++| Drive | macOS Accessibility and keystrokes, pending calibration |
++| Process attribution | Verify the desktop process, savrion-engine, WebKit helpers and active agent descendants. Check for surviving processes on exit. |
++| Orchestration (C1) | unverified, pending calibration |
++| Fairness | Match repository mode and effort. Separate first-run setup from returning launches. |
++
+ ## 4. Summary
+ 
+ | ADE | Adapter ID | Family | Drive for setup | C1 trigger | Top fairness traps |
+@@ -832,6 +849,7 @@ Adapter `codex-app`:
+ | Emdash | `emdash` | EL-PTY | CDP, Accessibility | not supported | approvals block unattended runs; author's public claim about its chat |
+ | Zeron | `zeron` | NATIVE | `zeron` CLI, WebSocket | MCP `create_chats` | author uses a fork; injected MCP and forced auto-approve |
+ | Diri | `diri` | NATIVE | `dirijor` CLI, socket | `dirijor` spawn and merge | held sessions in Ghost Weight; screen-read status |
++| Savrion | `savrion` | NATIVE | Accessibility (pending) | unverified, pending calibration | verify engine and WebKit attribution |
+ | MonoCode | `monocode` | NATIVE | Accessibility, limited CLI | `/orchestrator` | supervised default; text reveal delays First Word |
+ | super.engineering | `super-engineering` | NATIVE | `sc` CLI, Accessibility | experimental lead + roles | Enhance prompt on by default; no version number |
+ | Conductor | `conductor` | NATIVE | deep links, Accessibility | not supported | bundled CLI versions; new worktree plus setup script in A3 |
+diff --git a/bench/adapters/registry.ts b/bench/adapters/registry.ts
+index 543bd00..5ba8036 100644
+--- a/bench/adapters/registry.ts
++++ b/bench/adapters/registry.ts
+@@ -1,4 +1,4 @@
+-// The adapter registry: one module per ADE in ADES.md 3.0-3.17 (18 adapter IDs).
++// The adapter registry: one module per ADE in ADES.md 3.0-3.18 (19 adapter IDs).
+ import type { Adapter } from "../core/contracts.ts";
+ import { bareCli } from "./bare-cli.ts";
+ import { t3code } from "./t3code.ts";
+@@ -12,6 +12,7 @@ import { orca } from "./orca.ts";
+ import { emdash } from "./emdash.ts";
+ import { zeron } from "./zeron.ts";
+ import { diri } from "./diri.ts";
++import { savrion } from "./savrion.ts";
+ import { monocode } from "./monocode.ts";
+ import { superEngineering } from "./super-engineering.ts";
+ import { conductor } from "./conductor.ts";
+@@ -32,6 +33,7 @@ export const adapters: Record<string, Adapter> = {
+   emdash,
+   zeron,
+   diri,
++  savrion,
+   monocode,
+   "super-engineering": superEngineering,
+   conductor,
+diff --git a/bench/adapters/savrion.ts b/bench/adapters/savrion.ts
+new file mode 100644
+index 0000000..392cbe1
+--- /dev/null
++++ b/bench/adapters/savrion.ts
+@@ -0,0 +1,15 @@
++// Savrion 0.2.0. Confirm the bundle, Accessibility and data locations on the calibration Mac.
++import { profileAdapter } from "./profile.ts";
++
++export const savrion = profileAdapter({
++  id: "savrion",
++  name: "Savrion",
++  family: "NATIVE",
++  agents: ["claude", "codex"],
++  appName: "Savrion",
++  bundleId: "dev.savrion.desktop",
++  drive: "ax",
++  dataDirs: ["~/.savrion"],
++  launchAgents: [],
++  vendorDirs: ["~/.savrion"],
++});
+diff --git a/bench/test/adapters.test.ts b/bench/test/adapters.test.ts
+index ab65154..6d0d5f6 100644
+--- a/bench/test/adapters.test.ts
++++ b/bench/test/adapters.test.ts
+@@ -11,13 +11,13 @@ import { benchRoot } from "../core/paths.ts";
+ 
+ const EXPECTED = [
+   "bare-cli", "t3code", "bb", "paseo", "synara", "traycer", "cloudroom", "superset", "orca", "emdash",
+-  "zeron", "diri", "monocode", "super-engineering", "conductor", "capy", "claude-desktop", "codex-app",
++  "zeron", "diri", "monocode", "savrion", "super-engineering", "conductor", "capy", "claude-desktop", "codex-app",
+ ];
+ 
+ describe("registry", () => {
+-  test("lists all 18 adapter IDs from ADES.md", () => {
++  test("lists all 19 adapter IDs from ADES.md", () => {
+     expect([...ADAPTER_IDS].sort()).toEqual([...EXPECTED].sort());
+-    expect(listAdapters().length).toBe(18);
++    expect(listAdapters().length).toBe(19);
+   });
+ 
+   test("every adapter's id matches its registry key", () => {
+@@ -39,6 +39,7 @@ describe("registry", () => {
+       zeron: "NATIVE",
+       diri: "NATIVE",
+       monocode: "NATIVE",
++      savrion: "NATIVE",
+       "super-engineering": "NATIVE",
+       conductor: "NATIVE",
+       capy: "OWN",
+diff --git a/bench/test/cli.test.ts b/bench/test/cli.test.ts
+index 33def06..a20f5a9 100644
+--- a/bench/test/cli.test.ts
++++ b/bench/test/cli.test.ts
+@@ -16,11 +16,11 @@ async function runCli(args: string[]): Promise<{ code: number; stdout: string; s
+ }
+ 
+ describe("cli", () => {
+-  test("adapter list prints the 18 adapter IDs", async () => {
++  test("adapter list prints the 19 adapter IDs", async () => {
+     const { code, stdout } = await runCli(["adapter", "list"]);
+     expect(code).toBe(0);
+     const ids = stdout.trim().split("\n").map((line) => line.split(/\s+/)[0]!);
+-    expect(ids.length).toBe(18);
++    expect(ids.length).toBe(19);
+     expect(ids).toContain("t3code");
+     expect(ids).toContain("bare-cli");
+   }, 30000);
+@@ -47,7 +47,7 @@ describe("cli", () => {
+     expect(second.stdout).toBe(first.stdout);
+     const parsed = JSON.parse(first.stdout) as { seed: string; order: string[] };
+     expect(parsed.seed).toBe("test");
+-    expect(parsed.order.length).toBe(18);
++    expect(parsed.order.length).toBe(19);
+   }, 30000);
+ 
+   test("order needs a seed", async () => {
+diff --git a/bench/test/manifest.test.ts b/bench/test/manifest.test.ts
+index 8716ded..1ca7ea1 100644
+--- a/bench/test/manifest.test.ts
++++ b/bench/test/manifest.test.ts
+@@ -90,7 +90,7 @@ describe("collectManifest", () => {
+     expect(manifest.hardware.ram_gb).toBe(16);
+     expect(manifest.macos_build.length).toBeGreaterThan(0);
+     expect(manifest.display.width).toBeGreaterThan(0);
+-    expect(manifest.order.length).toBe(18);
++    expect(manifest.order.length).toBe(19);
+     expect(manifest.order_seed).toBe("test");
+     expect(manifest.harness_commit).toMatch(/^[0-9a-f]{40}$/);
+     expect(manifest.cli_versions.claude).toContain("Claude Code");
