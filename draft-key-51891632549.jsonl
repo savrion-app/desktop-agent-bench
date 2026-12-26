@@ -1,0 +1,2 @@
+{"schema":"draft-key-v1","product":"savrion","version":"v0.2.0","forcedAccessibility":false,"scratch":false,"comparable":false,"timing":{"focusTrace":"FFFFF","dispatchMs":11207.0,"retainedByMs":11899.0,"clearedByMs":13255.0,"readbackByMs":37.0},"unicodePairVerified":true}
+{"schema":"draft-key-v1","product":"t3","version":"v0.1.17","forcedAccessibility":true,"scratch":true,"comparable":false,"timing":{"focusTrace":"FFFFF","dispatchMs":19978.0,"retainedByMs":20910.0,"clearedByMs":22474.0,"readbackByMs":52.0},"unicodePairVerified":true}

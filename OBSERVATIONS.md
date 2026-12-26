@@ -2,6 +2,22 @@
 
 Each app ran on a separate Windows Server 2025 machine with four logical processors. No agent accounts or live prompts were used. **The apps opened on different screens.** The first-run resource pilot and the later draft trials below use different setup steps. Do not combine their measurements.
 
+## Can an already focused draft receive a key?
+
+Yes for these three completed trials. One synthetic Unicode **x** reached the draft, remained after a 550 ms wait and was cleared. Two subsequent reads confirmed the original empty state. No message was sent.
+
+| Windows Server 2025 trial | App | First matching read within | Retention and cleanup |
+|---|---|---:|---|
+| [Earlier trial](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51891230923/job/160432906746) | Savrion 0.2.0 | 55 ms | Passed |
+| [Both apps](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51891632549) | Savrion 0.2.0 | 37 ms | Passed |
+| Both apps | T3 Code 0.1.17 | 52 ms | Passed |
+
+These are individual upper bounds from the start of the dispatch checks through accessibility readback. The observation includes polling. It does not time visible paint, physical typing or launch readiness. The apps ran on separate VMs. T3 used forced accessibility, onboarding, a scratch project and two text representations. Savrion used a new chat and one value representation. **No ranking is justified.** Orca lacks an equivalent verified empty draft.
+
+Earlier attempts are excluded from the timing table. The [first run](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51890530737) stopped with generic write errors. The [instrumented run](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51890806780) stopped before dispatch at the layout check for both apps. The desktop reported input-method support. We now check the focused thread's US layout and require an explicit closed input-method status. The earlier T3 [fixture](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51891230923/job/160432906954) and [setup retry](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51891230923/job/160433422201) stopped before input. The final test waits for a missing optional setup button on a clean initial screen without repeating any action.
+
+Run `node replay-key.mjs` to validate the [single](draft-key-51891230923.jsonl) and [paired](draft-key-51891632549.jsonl) receipts. See [the procedure](PILOT.md#single-unicode-key).
+
 ## When did the test confirm an edit?
 
 **These are upper bounds for the test procedure. They cannot rank startup speed or keyboard latency.** Each fresh launch includes a two-second window follow-up, helper startup, UI Automation checks and a deliberate retention wait. T3 also has forced accessibility and three onboarding actions to reach a scratch project. Savrion opens directly into a new chat. Orca lacks a verified equivalent route without an account or provider.

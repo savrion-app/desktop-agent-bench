@@ -26,6 +26,8 @@ Codex is excluded until we have an equivalent standalone Windows installer. [Che
 
 [See RAM, CPU, first-window timings and memory after closing](OBSERVATIONS.md). Each app opened on a separate machine with an unverified initial screen. These observations cannot establish an idle ranking.
 
+[One focused key reached both Savrion and T3 Code](OBSERVATIONS.md#can-an-already-focused-draft-receive-a-key). The test verified retention and cleanup. Startup readiness remains open. Run `node replay-key.mjs` to check the receipts.
+
 Run `node replay-joint.mjs` with Node.js 24 to recompute the RAM and CPU measurements from 360 recorded intervals offline without installing any apps.
 
 ## Try it in a minute
