@@ -8,6 +8,8 @@ See [five open scripted chats in Savrion](OBSERVATIONS.md#five-open-scripted-cha
 
 ## Windows x64 downloads and app folders
 
+The table keeps the versions from the original study. [T3 Code 0.1.18 follow-up](OBSERVATIONS.md#t3-code-0118-follow-up) covers its updated download, app folder and default behavior when closing the window.
+
 ![Windows installer downloads for three pinned releases](poster.svg)
 
 [Mobile graphic](mobile.svg) · [Desktop comparison protocol](COMPARISON.md)

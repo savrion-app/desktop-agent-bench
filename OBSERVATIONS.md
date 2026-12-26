@@ -2,6 +2,17 @@
 
 Each app ran on a separate Windows Server 2025 machine with four logical processors. No agent accounts or live prompts were used. **The apps opened on different screens.** The first-run resource pilot and the later draft trials below use different setup steps. Do not combine their measurements.
 
+## T3 Code 0.1.18 follow-up
+
+[T3 Code 0.1.18](https://github.com/pingdotgg/t3code/releases/tag/v0.1.18) added an optional tray setting. Does the app stay running by default on a fresh install? In both trials, **zero tracked processes remained at 10 and 60 seconds** after requesting window close. Both passed the exit check and relaunched. We did not change settings or test a configured tray session. The [tray initializer](https://github.com/pingdotgg/t3code/blob/v0.1.18/apps/desktop/src/window/DesktopTray.ts) checks for an enabled saved preference.
+
+| Separate fresh machines | Installer bytes | App folder bytes | Files | Processes at 10 s / 60 s |
+|---|---:|---:|---:|---:|
+| [Run A](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51895471903) · [records](t3-51895471903.json) | 435,886,144 | 985,249,088 | 83 | 0 / 0 |
+| [Run B](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51895665474) · [records](t3-51895665474.json) | 435,886,144 | 985,249,088 | 83 | 0 / 0 |
+
+The [manual workflow](.github/workflows/t3-update.yml) uses Windows Server 2022 for the prelaunch app folder scan and Server 2025 for the window test. Folder bytes exclude shared runtimes and files elsewhere. The process count covers the app's Windows job. All four window observations had gaps, and none tested input readiness. Comparing a full relaunch with restoring a resident window would be misleading. The original three-app study retains T3 Code 0.1.17.
+
 ## Five open scripted chats
 
 ### Did every reply grow?
