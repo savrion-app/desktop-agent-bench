@@ -26,6 +26,18 @@ namespace SavrionTrial {
             Assert(!Sole(Win(),Win(key+1,78)));
             var hidden=Win(); hidden.Visible=false;
             Assert(!Sole(hidden));
+            var live=new Roster(2,new uint[]{77,78});
+            var snapshot=WindowObserver.Snapshot(77,key,true,live,new List<WindowInfo>{hidden},live);
+            Assert(snapshot.OriginalWindow=="hidden" && snapshot.ActiveProcesses==2 && snapshot.EligibleWindows==0);
+            Assert(WindowObserver.Snapshot(77,key,true,live,new List<WindowInfo>{Win()},live).OriginalWindow=="eligible");
+            var left=new Roster(2,new uint[]{78});
+            var survivor=WindowObserver.Snapshot(77,key,false,left,null,left);
+            Assert(!survivor.RootRunning && survivor.ActiveProcesses==1 && survivor.EligibleWindows==null);
+            Assert(WindowObserver.Snapshot(77,key,true,live,new List<WindowInfo>(),live).OriginalWindow=="absent");
+            foreach(var bad in new[]{left,new Roster(3,new uint[]{77,78}),new Roster(2,new uint[]{77,77})}) {
+                try { WindowObserver.Snapshot(77,key,true,live,new List<WindowInfo>(),bad); throw new Exception(); }
+                catch(InvalidOperationException) { tests++; }
+            }
             Assert(Sole(Win(),hidden));
             var ok=Success(out long real);
             Assert(real==key && ok.ConfirmedMs==501 && ok.FollowUpMs==2001);

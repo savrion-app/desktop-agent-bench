@@ -116,7 +116,8 @@ try {
         $state='close eligibility'
         $gate=[SavrionTrial.WindowObserver]::ObserveThenClose($app,$true)
         $data=[ordered]@{schema='close-v2';product=$Product;version=$row.tag;os=[Environment]::OSVersion.Version.ToString()
-            comparable=$false;first=$gate.Trial;recheckStartMs=$gate.RecheckStartMs;recheck=$gate.Recheck;close=$gate.Outcome;second=$null}
+            comparable=$false;first=$gate.Trial;recheckStartMs=$gate.RecheckStartMs;recheck=$gate.Recheck;close=$gate.Outcome
+            afterTimeout=$gate.AfterTimeout;second=$null}
         if($gate.Drained){
             $app.Dispose()
             $app=$null

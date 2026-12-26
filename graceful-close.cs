@@ -4,8 +4,16 @@ namespace SavrionTrial {
         public WindowReport Trial { get; internal set; }
         public WindowReport Recheck { get; internal set; }
         public double? RecheckStartMs { get; internal set; }
+        public CloseState AfterTimeout { get; internal set; }
         public string Outcome { get; internal set; }
         public bool Drained => Outcome=="drained";
+    }
+
+    public sealed class CloseState {
+        public bool RootRunning { get; internal set; }
+        public int ActiveProcesses { get; internal set; }
+        public string OriginalWindow { get; internal set; }
+        public int? EligibleWindows { get; internal set; }
     }
 
     public sealed partial class JobSource {
@@ -22,6 +30,36 @@ namespace SavrionTrial {
         [DllImport("user32",ExactSpelling=true)]
         static extern bool PostMessageW(IntPtr hwnd,uint msg,IntPtr wp,IntPtr lp);
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Launch,object> used=new();
+
+        internal static CloseState Snapshot(uint root,long key,bool running,Roster before,
+                List<WindowInfo> windows,Roster after) {
+            var ids=new HashSet<uint>(before.Ids);
+            if(before.Ever!=after.Ever || before.Ids.Length!=after.Ids.Length ||
+                ids.Count!=before.Ids.Length || ids.Count!=new HashSet<uint>(after.Ids).Count ||
+                !ids.SetEquals(after.Ids) || ids.Contains(root)!=running ||
+                before.Ever<ids.Count || ids.Contains(0)) throw new InvalidOperationException();
+            var result=new CloseState {RootRunning=running,ActiveProcesses=ids.Count,
+                OriginalWindow=running?"absent":"root-exited"};
+            if(!running) return result;
+            result.EligibleWindows=0;
+            foreach(var w in windows) {
+                if(!ids.Contains(w.Pid)) throw new InvalidOperationException();
+                if(w.Eligible) result.EligibleWindows++;
+                if(w.Pid==root && w.Key==key)
+                    result.OriginalWindow=!w.Visible?"hidden":w.Iconic?"minimized":w.Eligible?"eligible":"excluded";
+            }
+            return result;
+        }
+
+        static CloseState AfterTimeout(Launch app,long key) {
+            var job=app.Source;
+            var before=job.Members();
+            bool running=!app.Root.HasExited;
+            var windows=running?Native(job):null;
+            var after=job.Members();
+            if(app.Root.HasExited==running) throw new InvalidOperationException();
+            return Snapshot(job.Root,key,running,before,windows,after);
+        }
 
         internal static bool SoleTarget(List<WindowInfo> windows,uint pid,long key) {
             if(windows==null || pid==0 || key<=65535) return false;
@@ -117,6 +155,7 @@ namespace SavrionTrial {
                 result.Outcome=CloseOnce(result.Recheck??result.Trial,key,()=>RequestClose(app,handle,key),
                     ()=>app.Root.HasExited ? app.Root.ExitCode : (int?)null,
                     app.Source.Members,()=>app.Clock.ElapsedMilliseconds,()=>Thread.Sleep(50));
+                if(result.Outcome=="incomplete") result.AfterTimeout=AfterTimeout(app,key);
             } catch(Exception) {
                 result.Outcome="unverified";
             } finally { GC.KeepAlive(app); }

@@ -49,6 +49,9 @@ try {
             $gate=[SavrionTrial.WindowObserver]::ObserveThenClose($run,($mode -eq 'exit'))
             $gate | ConvertTo-Json -Compress -Depth 4
             $expected=if($mode -eq 'exit'){'drained'}else{'incomplete'}
+            $states=@{hide='hidden';ignore='eligible';linger='root-exited'}
+            if($mode -ne 'exit' -and ($gate.AfterTimeout.OriginalWindow -cne $states[$mode] -or
+                $gate.AfterTimeout.ActiveProcesses -lt 1)){throw 'Unexpected timeout state'}
             if($gate.Outcome -cne $expected -or
                 [IO.File]::ReadAllText((Join-Path $dir 'requested')) -cne $mode -or
                 $run.Root.HasExited -ne ($mode -in 'exit','linger')){throw 'Wrong outcome'}
