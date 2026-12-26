@@ -195,6 +195,7 @@ try {
             $data.members=$app.Source.StartupMembers($exe)
             Write-Output ('STARTTRACE '+($data|ConvertTo-Json -Compress -Depth 6))
         }else{Write-Output ('WINDOWSCAN '+($data|ConvertTo-Json -Compress -Depth 4))}
+        $state=if($report.Outcome -eq 'timeout'){'window timeout'}else{'window confirmation'}
         if($report.Outcome -ne 'observed' -or $report.Cutoff -or $null -eq $report.ConfirmedMs){throw 'unconfirmed window'}
         return
     }

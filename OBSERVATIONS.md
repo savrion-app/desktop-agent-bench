@@ -43,3 +43,18 @@ Each cell shows **private resident memory in MB / active processes** in the orig
 Both [run A · 51873548313](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51873548313/attempts/1) and [run B · 51874162953](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51874162953/attempts/1) found Savrion’s original window hidden at the 10-second timeout. Its main process was still running at 60 seconds. The main processes for T3 Code and Orca had exited by 10 seconds. Only T3 Code’s job was empty at 60 seconds. Run B additionally confirmed it stayed empty for at least 250 ms before relaunching it.
 
 These are two first-run observations per app. The scans exclude shared pages and processes outside the job. They cannot establish a memory leak, system-wide memory recovery or equivalent app states.
+
+## Savrion 0.2.0 startup diagnostic
+
+We checked whether the long wait for a visible window persisted when the benchmark left the app alone for its first four seconds. Both delayed checks still saw an initially hidden window. One immediate check did not find an eligible window within 30 seconds.
+
+| Fresh VM | Polling requested | First eligible window | Engine start | Earliest surviving WebView start |
+|---|---:|---:|---:|---:|
+| [A immediate](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51875746237/job/160383158011) | 11 ms | Timeout at 30 s | 28 ms | 4,837 ms |
+| [A delayed](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51875746237/job/160383157695) | 4,009 ms | 6.44 s | 116 ms | 895 ms |
+| [B immediate](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51876003671/job/160383996558) | 11 ms | 10.72 s | 31 ms | 954 ms |
+| [B delayed](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51876003671/job/160383996218) | 4,013 ms | 8.97 s | 139 ms | 931 ms |
+
+The timeout job recorded 1,499 scans. Its STARTTRACE shows a completed process snapshot and a window timeout despite an incorrect failure label in the original log. An [earlier workflow configuration error](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51875615130) stopped both jobs before installation.
+
+[The released app](https://github.com/savrion-app/savrion/blob/24be710969ae874465fc6134bb6adc07db4afd6e/apps/desktop/src/main.rs#L543-L618) builds a hidden window before showing it. The first two measurements use the launch stopwatch. Process offsets use Windows creation times relative to the main process and include only surviving children. These four machines cannot isolate the effect of polling, attribute delay to WebView2 or predict typing readiness on a returning user's PC. [Diagnostic method](PILOT.md#savrion-startup-diagnostic)
