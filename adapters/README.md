@@ -12,6 +12,14 @@ Run `python3 -I adapters/check-release.py` from the toolkit root to verify the p
 
 The main executable in that tarball has SHA-256 `d1f6ed49cadd63dd9805ee93e05ac9fe15188a71f10fdba2dce67a2decd7eda0`. On the calibration Mac, independently run `shasum -a 256 /Applications/Savrion.app/Contents/MacOS/savrion`. Investigate differences before testing. Use the actual installed executable for the profile. The DMG and archive hashes describe different files.
 
+## Check the installed baseline on the calibration Mac
+
+From a dedicated, disposable `ademark` account on Apple Silicon, run `node adapters/mac-preflight.mjs` with native Node 24 in the toolkit root. Use no arguments. The helper checks the account, bundle directories, Info.plist, arm64 executable header and SHA-256 against the pinned tarball. It reads only fixed paths in /Applications and runs the system id and plutil utilities. It does not launch Savrion, read agent credentials, reset data or contact a server.
+
+An exit code of 1 reports the step to investigate. In particular, stop at `release-digest` if the installation differs from the verified archive. A successful result says `metadata-only`. It does not check code signing, data paths, permissions, display bounds or calibration. Use the [upstream guide](https://github.com/zqkra/ademark/blob/eb03592b4bd622a1a50d0f75c0cb9a7fd17ea2e6/GUIDE.md) for the remaining work. Keep reset disabled until the profile and a disposable seed are reviewed.
+
+Run `node --test adapters/mac-preflight-check.mjs` for the injected tests. An additional in-memory check on Windows used the pinned release executable with simulated Mac metadata, then rejected a one-byte modification. The installed Mac check is still unverified.
+
 ## Adapter interface
 
 The [Linux conformance run](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51873382649) passed the upstream checkAdapter function for the registered draft with no app installed. Its eight unfilled fields were composerRect, threadRect, focusClick, masks, launchAgents, timed.launch, timed.newThread and timed.send. Inspect each during calibration. For example, an empty launchAgents list is appropriate if there are no launch agents. An interface pass does not imply a usable profile.
