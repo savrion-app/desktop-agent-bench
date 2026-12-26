@@ -257,7 +257,7 @@ try {
             $null=$app.Source.Read($members[0].ProcessId)
             $state='replay surface'
             $info=& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ./replay-panel.ps1 -Window $window -Owner $app.Root.Id 2>$null
-            if($LASTEXITCODE -ne 0 -or $info -isnot [string] -or $info -cnotmatch '\A[01]{8}\z'){throw 'surface'}
+            if($LASTEXITCODE -ne 0 -or $info -isnot [string] -or $info -cnotmatch '\A[01]{12}\z'){throw 'surface'}
             $app.Root.Refresh()
             if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window -or $members[0].ProcessId -notin $app.Source.Members().Ids){throw 'changed'}
             Write-Output "REPLAYCHECK engine fake, fresh data, two stable panel observations $info"
