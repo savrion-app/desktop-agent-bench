@@ -8,6 +8,8 @@ The timer starts just before process creation. Every 20 ms the observer looks fo
 
 This is a window detection diagnostic. It cannot prove the screen has painted, is unobscured, shows a workspace or accepts typing. Setup screens and splashes can qualify. Keep these records separate from early MainWindowHandle timings and withhold rankings.
 
+The visible window probe defaults to Windows Server 2022. Enable server2025 to run the same probe on the other image. Keep the two environments separate. Neither emulates a warmed personal desktop.
+
 The optional Milestones object records the first completed scan meeting each successive filter on any root-process window. OffscreenMs and OnscreenMs distinguish nonempty client rectangles by monitor intersection. Different handles can supply different markers. A time gap between markers cannot prove a particular window moved. Null means the condition was never observed.
 
 ToolMs, OwnedMs and ChildMs record the first visible non-minimized root-process windows with those exclusions. FirstCandidateHiddenMs records the earliest hidden sighting of the same numeric handle in the root process as the first unambiguous eligible candidate. Handles may be reused. No handle or title is exported. A hidden sighting does not identify what work was happening before the window appeared.

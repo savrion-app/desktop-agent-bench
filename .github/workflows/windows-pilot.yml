@@ -16,7 +16,7 @@ on:
         type: boolean
         default: false
       server2025:
-        description: Use standard Windows Server 2025 for EX2 checks or observations
+        description: Use standard Windows Server 2025 for window or memory checks
         type: boolean
         default: false
       resident:
@@ -59,7 +59,7 @@ jobs:
         run: |
           if ('${{ inputs.joint && !(inputs.server2025 && (inputs.smoke || (inputs.resident && inputs.extended))) }}' -eq 'true') { throw 'Use Server 2025 with smoke or extended resident for joint observations.' }
           if ('${{ inputs.extended && !(inputs.resident && inputs.server2025) }}' -eq 'true') { throw 'Extended requires resident on Server 2025.' }
-          if ('${{ inputs.visible != 'off' && (inputs.resident || inputs.smoke || inputs.discovery || inputs.folder || inputs.diagnostic || inputs.server2025) }}' -eq 'true') { throw 'Window checks run separately.' }
+          if ('${{ inputs.visible != 'off' && (inputs.resident || inputs.smoke || inputs.discovery || inputs.folder || inputs.diagnostic) }}' -eq 'true') { throw 'Window checks run separately.' }
       - name: Observe a known sequence of synthetic windows
         if: inputs.visible == 'fixture' || inputs.visible == 'products'
         env:
@@ -67,7 +67,7 @@ jobs:
         shell: pwsh
         run: ./window-smoke.ps1
       - name: Require EX2 touch and release on this runner
-        if: inputs.resident || inputs.smoke || inputs.server2025
+        if: inputs.resident || inputs.smoke || (inputs.server2025 && inputs.visible == 'off')
         shell: pwsh
         run: |
           if ('${{ inputs.server2025 && !(inputs.smoke || inputs.resident) }}' -eq 'true') { throw 'Use the standard pilot image.' }
@@ -76,7 +76,7 @@ jobs:
           }
           ./resident-smoke.ps1
       - name: Verify synthetic job coverage
-        if: inputs.resident || inputs.smoke || inputs.server2025
+        if: inputs.resident || inputs.smoke || (inputs.server2025 && inputs.visible == 'off')
         shell: pwsh
         run: ./resident.test.ps1 -SyntheticJob
       - name: Verify joint CPU and memory against two synthetic workers
