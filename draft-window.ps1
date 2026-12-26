@@ -61,7 +61,9 @@ try {
         if($env:DRAFT_RETURN -ceq '1' -and !$after.Pattern.Current.Value.Equals('')){throw 'value'}
         exit 0
     }
-    Test-DraftCycle {Inspect-Field} {Start-Sleep -Milliseconds 550}
+    $stamp=if($env:DRAFT_TIME -ceq '1'){@{}}else{$null}
+    Test-DraftCycle {Inspect-Field} {Start-Sleep -Milliseconds 550} $stamp
+    if($null -ne $stamp){[Console]::WriteLine("ticks $($stamp.start) $($stamp.returned) $($stamp.retained)")}
     exit 0
 }catch{
     switch($_.Exception.Message){

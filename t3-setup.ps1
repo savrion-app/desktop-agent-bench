@@ -271,11 +271,13 @@ public static class SetupWindow {
             . "$PSScriptRoot/t3-value.ps1"
             try{
                 $expectedEditor=$b.Identity
+                $stamp=if($env:DRAFT_TIME -ceq '1'){@{}}else{$null}
                 Test-ScratchValue {
                     $snapshot=Read-Step 3 $false
                     if($snapshot.Identity -cne $expectedEditor){throw 'changed'}
                     $snapshot
-                } {Start-Sleep -Milliseconds 550}
+                } {Start-Sleep -Milliseconds 550} $stamp
+                if($null -ne $stamp){[Console]::WriteLine("ticks $($stamp.start) $($stamp.returned) $($stamp.retained)")}
             }catch{
                 $errors=@('identity','changed','readonly','format','unexpected-initial','retention',
                     'clear','write','mismatch-write','mismatch-cleared','mismatch-settled')

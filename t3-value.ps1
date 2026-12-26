@@ -1,6 +1,6 @@
 # Tiptap can expose a terminal paragraph break even before the first edit.
 # Only allow one structural separator on a new disposable scratch draft.
-function Test-ScratchValue([scriptblock]$Inspect,[scriptblock]$Wait) {
+function Test-ScratchValue([scriptblock]$Inspect,[scriptblock]$Wait,[hashtable]$Stamp=$null) {
     $id=$null
     $initialValue=$null
     $textInitial=$null
@@ -23,10 +23,15 @@ function Test-ScratchValue([scriptblock]$Inspect,[scriptblock]$Wait) {
         if($phase -eq 'retained'){
             if((!$v.Equals('x') -and !$v.Equals('x'+$initialValue)) -or
                (!$t.Equals('x') -and !$t.Equals('x'+$textInitial))){throw 'retention'}
+            if($null -ne $Stamp){$Stamp.retained=[Diagnostics.Stopwatch]::GetTimestamp()}
             try{$s.Pattern.SetValue('')}catch{throw 'clear'}
         }else{
             if(!$v.Equals($initialValue) -or !$t.Equals($textInitial)){throw "mismatch-$phase"}
-            if($phase -eq 'write'){try{$s.Pattern.SetValue('x')}catch{throw 'write'}}
+            if($phase -eq 'write'){try{
+                if($null -ne $Stamp){$Stamp.start=[Diagnostics.Stopwatch]::GetTimestamp()}
+                $s.Pattern.SetValue('x')
+                if($null -ne $Stamp){$Stamp.returned=[Diagnostics.Stopwatch]::GetTimestamp()}
+            }catch{throw 'write'}}
         }
     }
 }

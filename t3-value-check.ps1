@@ -21,7 +21,9 @@ function Invoke-ScratchFixture($v,$t,$fault,$index){
         $s
     }
     $failed=$false
-    try {Test-ScratchValue $inspect {}}catch{$failed=$true}
+    $stamp=@{}
+    try {Test-ScratchValue $inspect {} $stamp}catch{$failed=$true}
+    if(!$failed -and ($stamp.start -le 0 -or $stamp.start -gt $stamp.returned -or $stamp.returned -gt $stamp.retained)){throw 'timestamps'}
     if($failed -ne ($index -gt 0)){throw 'wrong verdict'}
     $expected=if($index -in 1,2){0}elseif($index -eq 3){1}else{2}
     if($pattern.Writes.Count -ne $expected -or ($expected -and $pattern.Writes[0] -cne 'x') -or

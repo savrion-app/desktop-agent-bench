@@ -1,5 +1,5 @@
 # A fixed local value round trip. No keyboard events, focus requests or button actions.
-function Test-DraftCycle([scriptblock]$Inspect,[scriptblock]$Wait) {
+function Test-DraftCycle([scriptblock]$Inspect,[scriptblock]$Wait,[hashtable]$Stamp=$null) {
     $expected=$null
     foreach($step in 'initial','write','retained','cleared','settled'){
         if($step -ne 'initial'){& $Wait}
@@ -17,7 +17,12 @@ function Test-DraftCycle([scriptblock]$Inspect,[scriptblock]$Wait) {
             if($actual -cin "`r","`n","`r`n"){throw "separator-$step"}
             throw "value-$step"
         }
-        if($step -eq 'write'){try{$s.Pattern.SetValue('x')}catch{throw 'write-error'}}
-        if($step -eq 'retained'){try{$s.Pattern.SetValue('')}catch{throw 'clear-error'}}
+        if($step -eq 'write'){try{
+                if($null -ne $Stamp){$Stamp.start=[Diagnostics.Stopwatch]::GetTimestamp()}
+                $s.Pattern.SetValue('x')
+                if($null -ne $Stamp){$Stamp.returned=[Diagnostics.Stopwatch]::GetTimestamp()}
+            }catch{throw 'write-error'}}
+        if($step -eq 'retained'){if($null -ne $Stamp){$Stamp.retained=[Diagnostics.Stopwatch]::GetTimestamp()}
+            try{$s.Pattern.SetValue('')}catch{throw 'clear-error'}}
     }
 }

@@ -43,6 +43,12 @@ $setupT3=$env:T3_SETUP -ceq '1'
 $scratchT3=$env:T3_SCRATCH -ceq '1'
 $markerT3=$env:T3_MARKER -ceq '1'
 $draftIdle=$env:DRAFT_IDLE -ceq '1'
+$draftTime=$env:DRAFT_TIME -ceq '1'
+if($draftTime){
+    if($draftIdle -or $env:DRAFT_RETURN -ceq '1' -or (!$draft -and !$markerT3) -or
+       [Environment]::OSVersion.Version.Build -ne 26100){throw 'Bad timing mode'}
+    . "$PSScriptRoot/draft-time.ps1"
+}
 $returnDraft=$env:DRAFT_RETURN -ceq '1'
 $restore=$env:SAV_RESTORE -ceq '1'
 if($restore -and (!$returnDraft -or !$draft -or $Product -cne 'savrion')){throw 'Wrong activation mode'}
@@ -227,7 +233,7 @@ try {
         if($draft -or $setupT3 -or $orcaWizard){
             $state='editor or onboarding ownership'
             $helper=if($setupT3){'t3-setup.ps1'}elseif($orcaWizard){'orca-window.ps1'}else{'draft-window.ps1'}
-            Start-Sleep -Seconds $(if($setupT3 -or $orcaWizard){30}else{10})
+            if(!$draftTime){Start-Sleep -Seconds $(if($setupT3 -or $orcaWizard){30}else{10})}
             $app.Root.Refresh()
             $window=$app.Root.MainWindowHandle.ToInt64()
             if(!$window -or $app.Root.HasExited){throw 'closed'}
@@ -303,7 +309,7 @@ try {
                     if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
                     $state='read-only draft recheck'
                 }elseif($phase){
-                    Start-Sleep -Seconds 7
+                    if(!$draftTime){Start-Sleep -Seconds 7}
                     $app.Root.Refresh()
                     if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
                 }
@@ -323,17 +329,30 @@ try {
                 $probe.CreateNoWindow=$true
                 $probe.RedirectStandardOutput=$true
                 $probe.RedirectStandardError=$true
+                $timed=$draftTime -and $phase -eq $last
+                if($timed){
+                    if(!$app.Clock.IsRunning){throw 'clock'}
+                    $begin=[Diagnostics.Stopwatch]::GetTimestamp()
+                    $origin=$begin-$app.Clock.ElapsedTicks
+                }
                 $check=[Diagnostics.Process]::Start($probe)
                 try{
-                    $null=$check.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null)
+                    if($timed){$receipt=$check.StandardOutput.ReadToEndAsync()}
+                    else{$null=$check.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null)}
                     $null=$check.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
                     if(!$check.WaitForExit($(if($setupT3){50000}else{30000}))){$check.Kill($true);throw 'timeout'}
+                    if($timed){$finish=[Diagnostics.Stopwatch]::GetTimestamp()}
                     $noScratch=$setupT3 -and !$scratchT3 -and $phase -eq 2 -and $check.ExitCode -eq 29
                     if($check.ExitCode -and !$noScratch){
                         if($orcaWizard -and $check.ExitCode -in (20..41)){$state="Orca wizard check $($check.ExitCode)"}
                         if($setupT3 -and ($check.ExitCode -eq 20 -or ($check.ExitCode -ge 2000 -and $check.ExitCode -lt 5800))){$state="T3 setup guard $($check.ExitCode)"}
                         if($check.ExitCode -in 10,12,13,14,15,16){$state="draft guard $($check.ExitCode)"}
                         throw 'failed'
+                    }
+                    if($timed){
+                        $state='draft timing'
+                        if(!$receipt.Wait(2000)){throw 'receipt'}
+                        $times=Read-DraftTiming $receipt.Result $origin $begin $finish ([Diagnostics.Stopwatch]::Frequency)
                     }
                 }finally{$check.Dispose()}
                 $app.Root.Refresh()
@@ -353,6 +372,12 @@ try {
             if($orcaWizard){
                 Write-Output 'ORCAWIZARD stable optional button, no visible editor inside the wizard, no action taken'
                 Write-PanelEvidence $app $window $Product 'WIZARD-'
+            }
+            elseif($draftTime){
+                $result=[ordered]@{schema='draft-time-v1';product=$Product;version=$row.tag;
+                    forcedAccessibility=$setupT3;scratch=$scratchT3;comparable=$false;
+                    keyboardMeasured=$false;timing=$times}
+                Write-Output ('DRAFTTIME '+($result|ConvertTo-Json -Compress))
             }
             elseif($markerT3){Write-Output 'T3DRAFT scratch value retained and cleared, keyboard and persistence unverified'}
             elseif($scratchT3){Write-Output 'T3SCRATCH stable Message New thread edit, writable ValuePattern, no input attempted'}
