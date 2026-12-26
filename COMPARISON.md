@@ -8,10 +8,14 @@ Start with one question. Can a returning user of a public Windows x64 release op
 |---|---|---|
 | Savrion 0.2.0 | [An accessibility edit passed](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51876471122/job/160385479126). One character appeared in the empty New chat field and two later readings were empty after clearing. | Keyboard input, draft state after restart and offline operation |
 | T3 Code 0.1.17 | The scratch draft retained and cleared a character on [Server 2022](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51881596959/job/160401969551) and [Server 2025](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51885155556) without signing in or setting up an agent. | Keyboard input, restart and offline operation |
-| Orca 1.4.323 | [Setup controls confirmed twice](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51883084563). The visible editor was outside onboarding. No button was pressed. | Establish workspace state before proceeding. No draft verified. |
+| Orca 1.4.323 | [Setup controls confirmed twice](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51883084563). The visible editor was outside onboarding. No button was pressed. | No verified project-free, provider-free path on a fresh install. Excluded from the draft trial. |
 | ChatGPT desktop with Codex | No pinned desktop session | Establish a redistributable test setup and sign-in requirements |
 
 The [Savrion check](PILOT.md#savrion-draft-editing-check) ran on Server 2025. The [T3 check](PILOT.md#t3-scratch-value-test) used forced accessibility and a scratch project behind the Start without a project option. Both ran after startup on internet-connected machines. Neither requested keystrokes or submission. These different conditions cannot establish a head-to-head time to first input.
+
+### Why Orca has no draft row
+
+The [dismiss action](https://github.com/stablyai/orca/blob/v1.4.323/src/renderer/src/components/onboarding/use-onboarding-flow-actions.ts#L265-L276) closes onboarding. It does not itself open a chat. The [new agent tab shortcut](https://github.com/stablyai/orca/blob/v1.4.323/src/renderer/src/components/terminal/keyboard-shortcuts/agent-tab-shortcut-launch.ts#L61-L88) takes a workspace ID and an agent, or reports a missing CLI. [Floating workspaces](https://github.com/stablyai/orca/blob/v1.4.323/src/shared/settings/floating-workspace-cohort.ts#L25-L35) have separate eligibility requirements. This source review and the read-only onboarding check leave the fresh-install draft unverified. They do not establish that all Orca users need a Git repository.
 
 ## Release register
 

@@ -1,6 +1,23 @@
-# Windows first-run observations
+# Windows desktop observations
 
-Each app ran on a separate Windows Server 2025 machine with four logical processors. No agent accounts or live prompts were used. **The apps opened on different screens.** The repeat found signs of a new chat in Savrion and a welcome screen in Orca. T3 Code's screen was unclear. None of these screens was independently verified.
+Each app ran on a separate Windows Server 2025 machine with four logical processors. No agent accounts or live prompts were used. **The apps opened on different screens.** The first-run resource pilot and the later draft trials below use different setup steps. Do not combine their measurements.
+
+## What happens when you close a draft and come back?
+
+After an accessibility edit and clear, [run 51887087332](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51887087332) sent one normal window close request to each app. The test did not select Quit or force an exit.
+
+| App | One minute after close | Return check |
+|---|---|---|
+| [Savrion 0.2.0](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51887087332/job/160419672393) | 9 tracked processes, 89.7 MB private resident memory | The original window was hidden at the ten-second check. The app stayed running, so no fresh process timing was recorded. |
+| [T3 Code 0.1.17](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51887087332/job/160419672529) | Zero tracked processes, successful exit | The fresh process showed a window at 686 ms. A later check found a writable scratch editor with an empty representation twice. |
+
+T3's window observation was interrupted. The longest sample gap was 104 ms, above the 60 ms continuity limit. That can mark an interruption even if the window stays visible. Neither the 686 ms observation nor the later read-only check measures time to type. A running tray app and an exited app do not share the same starting state.
+
+### Savrion tray restore
+
+In [a separate run](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51888319832/job/160423580853), Savrion was still running one minute after close with 86.6 MB of private resident memory. Launching the executable again brought back the same process and window. The last negative observation ended at 4.8 ms and the first positive observation ended at 28.4 ms. The observer saw no interruption through 2,046 ms. The second process exited successfully and a later check found a writable, empty editor twice.
+
+This is one tray restore. The app was already loaded. The timing measures detection of the window, not painted content, keyboard readiness or startup. Do not compare it with a new process launch. [Method and earlier attempts](PILOT.md#return-after-a-draft-edit)
 
 ## After editing and clearing a draft
 
