@@ -170,3 +170,26 @@ test('CLI validates UTF-8, returns failure status and redacts rejected inputs',(
     assert.doesNotMatch(bad.stderr,/sensitive|[\\/]/)
   }
 })
+
+test('joint evidence requires both controls and exactly one matching trace per pinned job',async()=>{
+  const {reviewJointJobs,reviewSuccessfulJobs}=await import('./resident-evidence.mjs')
+  const jobs=rows().map(({product,version},i)=>({
+    product,
+    probe:['EX2 Windows 10.0.26100.0 allocation=16777216 commitRise=16777216 earlyRise=0 touchRise=16777216 releaseDrop=16777216',
+      'PASS EX2 private working set touch and release'],
+    synthetic:['PASS EX2 signal checks, changing roster, baseline exclusion, 10 rejected series',
+      'PASS native synthetic job, 2 workers, 2 console hosts, 3 samples, separate legacy observation'],
+    control:['PASS joint synthetic CPU and private working set reference checks',
+      'PASS joint native control, 2 synthetic workers, 8 intervals, CPU and private working set corroborated'],
+    observation:['Verified '+product+' '+version+', '+[14746427,438090624,274130608][i]+' bytes.',
+      'Installer exit 0','First root window observed after 101 ms. Input readiness unknown.',line(fixture(product))]
+  }))
+  assert.deepEqual(reviewJointJobs(jobs),jointBatch(rows().map(line)))
+  assert.throws(()=>reviewSuccessfulJobs(jobs))
+  for(const mutate of [j=>j.control.pop(),j=>j.synthetic.pop(),j=>j.probe.pop(),j=>j.observation.push('JOBPRIVATEWS {}'),
+    j=>j.observation.push('Pilot incomplete'),j=>j.control.push('##[error]broken'),j=>j.observation[3]=jobs[1].observation[3]]){
+    const altered=structuredClone(jobs)
+    mutate(altered[0])
+    assert.throws(()=>reviewJointJobs(altered))
+  }
+})

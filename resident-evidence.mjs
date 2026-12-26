@@ -1,4 +1,5 @@
 import {readResident,residentBatch} from './resident.mjs'
+import {readJoint,jointBatch} from './joint.mjs'
 
 const pins=new Map([
  ['savrion',['v0.2.0',14746427]],
@@ -12,7 +13,7 @@ function one(lines,re){
   return found[0]
 }
 // Input arrays contain step messages after removing the timestamp only.
-function extract({product,probe,synthetic,observation}){
+function extract({product,probe,synthetic,observation,control},joint=false){
   const [version,bytes]=pins.get(product)
   const signal=/^EX2 Windows (10\.0\.26100\.0) allocation=16777216 commitRise=(-?\d+) earlyRise=(-?\d+) touchRise=(-?\d+) releaseDrop=(-?\d+)$/
   const [,os,...raw]=one(probe,signal).match(signal)
@@ -24,18 +25,29 @@ function extract({product,probe,synthetic,observation}){
   check(one(observation,/^Verified (savrion|t3|orca) /)==='Verified '+product+' '+version+', '+bytes+' bytes.')
   one(observation,/^Installer exit 0$/)
   one(observation,/^First root window observed after \d+ ms\. Input readiness unknown\.$/)
-  for(const line of [...probe,...synthetic,...observation]){
+  if(joint){
+    one(control,/^PASS joint synthetic CPU and private working set reference checks$/)
+    one(control,/^PASS joint native control, 2 synthetic workers, 8 intervals, CPU and private working set corroborated$/)
+  }
+  const all=[...probe,...synthetic,...(joint?control:[]),...observation]
+  for(const line of all){
     check(!/^(?:JOBPILOT|SURFACE|PANEL|CPUDIAG|FOLDER|Pilot incomplete|##\[error\])|\btruncat(?:ed|ing|ion)\b/i.test(line))
   }
-  const line=one([...probe,...synthetic,...observation],/JOBPRIVATEWS/i)
+  const line=one(all,/JOBPRIVATEWS|JOBJOINT/i)
   check(observation.includes(line))
-  const report=readResident(line)
+  const report=joint?readJoint(line):readResident(line)
   check(report.product===product && report.os===os && report.complete)
   return line
 }
 export function reviewSuccessfulJobs(jobs){
   try{
     check(Array.isArray(jobs) && jobs.length===3)
-    return residentBatch(jobs.map(extract))
+    return residentBatch(jobs.map(job=>extract(job)))
   }catch{throw Error('Rejected resident evidence')}
+}
+export function reviewJointJobs(jobs){
+  try{
+    check(Array.isArray(jobs) && jobs.length===3)
+    return jointBatch(jobs.map(job=>extract(job,true)))
+  }catch{throw Error('Rejected joint evidence')}
 }
