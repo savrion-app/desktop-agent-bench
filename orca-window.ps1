@@ -57,7 +57,8 @@ public static class OrcaOwner {
             }
             if($kind -eq 'Group' -and $c.Name -ceq 'Chat or Terminal'){$key='choice'}
             if($kind -eq 'Text' -and $c.Name -ieq 'Welcome to Orca'){$key='welcome'}
-            if($kind -eq 'Button' -and $c.Name -ceq 'Continue'){$key='continue'}
+            # The Windows footer can include its visible shortcut in the accessible name.
+            if($kind -eq 'Button' -and $c.Name -cin 'Continue','Continue Ctrl','ContinueCtrl'){$key='continue'}
             if($key){
                 if($ids.ContainsKey($key)){exit 24}
                 $ids[$key]=Identity $n
