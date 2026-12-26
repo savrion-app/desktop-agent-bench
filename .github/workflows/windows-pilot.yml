@@ -10,7 +10,7 @@ on:
         description: Check window visibility on a disposable desktop before optional launch timing
         type: choice
         default: 'off'
-        options: ['off', 'fixture', 'products', 'close-fixture', 'repeat', 'after-close', 'repeat-minute', 'startup', 'draft', 't3-setup', 't3-scratch', 't3-draft']
+        options: ['off', 'fixture', 'products', 'close-fixture', 'repeat', 'after-close', 'repeat-minute', 'startup', 'draft', 't3-setup', 't3-scratch', 't3-draft', 'orca-wizard']
       extended:
         description: With resident and server2025, sample every five seconds for five minutes
         type: boolean
@@ -49,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        product: ${{ fromJSON((inputs.visible == 't3-setup' || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft')) && '["t3"]' || (inputs.visible == 'draft' || inputs.visible == 'startup') && '["savrion"]' || (inputs.smoke || inputs.visible == 'fixture' || inputs.visible == 'close-fixture') && '["control"]' || '["savrion","t3","orca"]') }}
+        product: ${{ fromJSON(inputs.visible == 'orca-wizard' && '["orca"]' || (inputs.visible == 't3-setup' || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft')) && '["t3"]' || (inputs.visible == 'draft' || inputs.visible == 'startup') && '["savrion"]' || (inputs.smoke || inputs.visible == 'fixture' || inputs.visible == 'close-fixture') && '["control"]' || '["savrion","t3","orca"]') }}
         trace: ${{ fromJSON(inputs.visible == 'startup' && '["early","late"]' || '["none"]') }}
     name: ${{ inputs.visible == 'startup' && format('startup ({0})', matrix.trace) || format('inspect ({0})', matrix.product) }}
     steps:
@@ -64,7 +64,7 @@ jobs:
           if ('${{ inputs.extended && !(inputs.resident && inputs.server2025) }}' -eq 'true') { throw 'Extended requires resident on Server 2025.' }
           if ('${{ inputs.visible != 'off' && (inputs.resident || inputs.smoke || inputs.discovery || inputs.folder || inputs.diagnostic) }}' -eq 'true') { throw 'Window checks run separately.' }
       - name: Observe a known sequence of synthetic windows
-        if: inputs.visible == 'fixture' || inputs.visible == 'products' || (inputs.visible == 't3-setup' || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft')) || inputs.visible == 'draft' || inputs.visible == 'startup'
+        if: inputs.visible == 'orca-wizard' || inputs.visible == 'fixture' || inputs.visible == 'products' || (inputs.visible == 't3-setup' || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft')) || inputs.visible == 'draft' || inputs.visible == 'startup'
         env:
           WINDOW_OBSERVER_DISPOSABLE: '1'
         shell: pwsh
@@ -115,6 +115,7 @@ jobs:
         shell: pwsh
         env:
           DISCOVERY_ONLY: ${{ inputs.discovery }}
+          ORCA_WIZARD: ${{ inputs.visible == 'orca-wizard' && '1' || '0' }}
           T3_MARKER: ${{ inputs.visible == 't3-draft' && '1' || '0' }}
           T3_SCRATCH: ${{ (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft') && '1' || '0' }}
           T3_SETUP: ${{ (inputs.visible == 't3-setup' || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft')) && '1' || '0' }}
@@ -128,5 +129,5 @@ jobs:
           WINDOW_RELAUNCH_DISPOSABLE: ${{ (inputs.visible == 'repeat' || (inputs.visible == 'after-close' || inputs.visible == 'repeat-minute')) && '1' || '0' }}
           JOINT: ${{ inputs.joint }}
           EXTENDED: ${{ inputs.extended }}
-          WINDOW_OBSERVER_DISPOSABLE: ${{ ((inputs.visible == 't3-setup' || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft')) || inputs.visible == 'draft' || inputs.visible == 'startup' || inputs.visible == 'products' || inputs.visible == 'repeat' || (inputs.visible == 'after-close' || inputs.visible == 'repeat-minute')) && '1' || '0' }}
+          WINDOW_OBSERVER_DISPOSABLE: ${{ (inputs.visible == 'orca-wizard' || (inputs.visible == 't3-setup' || (inputs.visible == 't3-scratch' || inputs.visible == 't3-draft')) || inputs.visible == 'draft' || inputs.visible == 'startup' || inputs.visible == 'products' || inputs.visible == 'repeat' || (inputs.visible == 'after-close' || inputs.visible == 'repeat-minute')) && '1' || '0' }}
         run: ./pilot.ps1 -Product ${{ matrix.product }} -Discovery:($env:DISCOVERY_ONLY -eq 'true') -Diagnostic:($env:DIAGNOSTIC_ONLY -eq 'true') -InstallOnly:($env:INSTALL_ONLY -eq 'true') -Resident:($env:RESIDENT_ONLY -eq 'true') -Extended:($env:EXTENDED -eq 'true')

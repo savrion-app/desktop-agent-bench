@@ -36,6 +36,9 @@ function Write-PanelEvidence($app,[long]$window,$Product,$phase){
 $state='setup'
 $visible=$env:WINDOW_OBSERVER_DISPOSABLE -ceq '1'
 $draft=$env:DRAFT_CYCLE -ceq '1'
+$orcaWizard=$env:ORCA_WIZARD -ceq '1'
+if($orcaWizard -and (!$visible -or $Product -cne 'orca' -or $env:WINDOW_RELAUNCH_DISPOSABLE -eq '1' -or
+    $env:STARTUP_TRACE -cne 'none' -or $env:GITHUB_ACTIONS -cne 'true')){throw 'Wrong Orca mode'}
 $setupT3=$env:T3_SETUP -ceq '1'
 $scratchT3=$env:T3_SCRATCH -ceq '1'
 $markerT3=$env:T3_MARKER -ceq '1'
@@ -58,6 +61,7 @@ $app=$null
 try {
     $spec=(Get-Content ./pilot.json -Raw | ConvertFrom-Json).$Product
     $row=(Get-Content ./downloads.json -Raw | ConvertFrom-Json).rows[$spec.index]
+    if($orcaWizard -and ($row.tag -cne 'v1.4.323' -or $spec.sha -cne 'eb0bcb801d48458f4be079677072821d0cc90f09254e61c173cec2a11f188b15')){throw 'Review wizard first'}
     if($draft -and $row.tag -cne 'v0.2.0'){throw 'Review the new composer first'}
     if($setupT3 -and ($row.tag -cne 'v0.1.17' -or $spec.sha -cne 'f880fbfe8fad8b880a751d4e658ba4e6ca5a4a3129a3f3b3748a1181790263e1')){throw 'Review setup first'}
     if($row.repo -ne @{savrion='savrion-app/savrion';t3='pingdotgg/t3code';orca='stablyai/orca'}[$Product]){throw 'product'}
@@ -154,7 +158,8 @@ try {
         $original=(Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash -join ','
     }
     $state='launch'
-    $app=[SavrionTrial.Launch]::new($exe,($Discovery -and $Product -eq 'savrion'),($setupT3 -or ($Discovery -and $Product -ne 'savrion')))
+    if($orcaWizard -and (Test-Path -LiteralPath (Join-Path $env:APPDATA 'Orca'))){throw 'Existing data directory'}
+    $app=[SavrionTrial.Launch]::new($exe,($Discovery -and $Product -eq 'savrion'),($orcaWizard -or $setupT3 -or ($Discovery -and $Product -ne 'savrion')))
     if($repeat){
         $state='close eligibility'
         $gate=[SavrionTrial.WindowObserver]::ObserveThenClose($app,$true)
@@ -209,10 +214,10 @@ try {
         }else{Write-Output ('WINDOWSCAN '+($data|ConvertTo-Json -Compress -Depth 4))}
         $state=if($report.Outcome -eq 'timeout'){'window timeout'}else{'window confirmation'}
         if($report.Outcome -ne 'observed' -or $report.Cutoff -or $null -eq $report.ConfirmedMs){throw 'unconfirmed window'}
-        if($draft -or $setupT3){
+        if($draft -or $setupT3 -or $orcaWizard){
             $state='editor or onboarding ownership'
-            $helper=if($setupT3){'t3-setup.ps1'}else{'draft-window.ps1'}
-            Start-Sleep -Seconds $(if($setupT3){30}else{10})
+            $helper=if($setupT3){'t3-setup.ps1'}elseif($orcaWizard){'orca-window.ps1'}else{'draft-window.ps1'}
+            Start-Sleep -Seconds $(if($setupT3 -or $orcaWizard){30}else{10})
             $app.Root.Refresh()
             $window=$app.Root.MainWindowHandle.ToInt64()
             if(!$window -or $app.Root.HasExited){throw 'closed'}
@@ -237,6 +242,7 @@ try {
                     if(!$check.WaitForExit($(if($setupT3){50000}else{30000}))){$check.Kill($true);throw 'timeout'}
                     $noScratch=$setupT3 -and !$scratchT3 -and $phase -eq 2 -and $check.ExitCode -eq 29
                     if($check.ExitCode -and !$noScratch){
+                        if($orcaWizard -and $check.ExitCode -in (20..36)){$state="Orca wizard check $($check.ExitCode)"}
                         if($setupT3 -and ($check.ExitCode -eq 20 -or ($check.ExitCode -ge 2000 -and $check.ExitCode -lt 5800))){$state="T3 setup guard $($check.ExitCode)"}
                         if($check.ExitCode -in 10,12,13,14,15,16){$state="draft guard $($check.ExitCode)"}
                         throw 'failed'
@@ -245,7 +251,11 @@ try {
                 $app.Root.Refresh()
                 if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window){throw 'changed'}
             }
-            if($markerT3){Write-Output 'T3DRAFT scratch value retained and cleared, keyboard and persistence unverified'}
+            if($orcaWizard){
+                Write-Output 'ORCAWIZARD stable optional button, no visible editor inside the wizard, no action taken'
+                Write-PanelEvidence $app $window $Product 'WIZARD-'
+            }
+            elseif($markerT3){Write-Output 'T3DRAFT scratch value retained and cleared, keyboard and persistence unverified'}
             elseif($scratchT3){Write-Output 'T3SCRATCH stable Message New thread edit, writable ValuePattern, no input attempted'}
             elseif($setupT3){Write-Output "T3SETUP home observed, scratch option detected: $(!$noScratch)"}
             else{Write-Output 'DRAFT local value retained and cleared, keyboard and persistence unverified'}
