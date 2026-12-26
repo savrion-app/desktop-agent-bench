@@ -17,6 +17,12 @@ Each app ran on a separate Windows Server 2025 machine with four logical process
 
 Run `node replay-time.mjs` to validate the [first](draft-time-51889336460.jsonl) and [second](draft-time-51889622124.jsonl) records. See [the procedure](PILOT.md#draft-timing).
 
+## Did the editor have keyboard focus?
+
+In [the focus run](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51890029971), both Savrion 0.2.0 and T3 Code 0.1.17 had focus at all five observations. The first two were before any draft write, the third while the marker was present and the last two after clearing. T3 had already completed its scratch onboarding. The observer never requested focus.
+
+Each letter in the [record](draft-time-51890029971.jsonl) represents one sample. F means the root was foreground with no active popup, the editor reported focus and the Windows focused element matched its process and runtime identity. N means both focus checks were negative, B means the foreground check failed and U means unavailable or conflicting information. Run `node replay-time.mjs` to check the records. These observations cannot establish continuous focus or keyboard delivery. The marker was written through UI Automation.
+
 ## What happens when you close a draft and come back?
 
 After an accessibility edit and clear, [run 51887087332](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51887087332) sent one normal window close request to each app. The test did not select Quit or force an exit.

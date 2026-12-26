@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
-for (const run of ['51889336460', '51889622124']) {
+for (const run of ['51889336460', '51889622124', '51890029971']) {
   const lines = readFileSync(new URL('./draft-time-' + run + '.jsonl', import.meta.url), 'utf8')
   const rows = lines.trimEnd().split(/\r?\n/).map(line => JSON.parse(line))
   assert.equal(rows.length, 4)
@@ -18,6 +18,7 @@ for (const run of ['51889336460', '51889622124']) {
     assert.equal(row.keyboardMeasured, false)
     assert.equal(row.scratch, product === 't3')
     assert.equal(row.forcedAccessibility, product === 't3')
+    if (run === '51890029971') assert.equal(row.timing.focusTrace, 'FFFFF')
     const { dispatchMs, setValueCallMs, retainedByMs, clearedByMs } = row.timing
     const values = [window.FirstObservedMs, window.ConfirmedMs, window.FollowUpMs,
       dispatchMs, retainedByMs, clearedByMs]

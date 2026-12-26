@@ -22,4 +22,14 @@ Run `node --test adapters/mac-preflight-check.mjs` for the injected tests. An ad
 
 ## Adapter interface
 
+The [updated Mac and Linux checks](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51890197620) verified that the draft now exposes the following provisional steps. They were checked against [Savrion 0.2.0 source](https://github.com/savrion-app/savrion/tree/24be710969ae874465fc6134bb6adc07db4afd6e) without running the app.
+
+| Action | Source evidence | Verify during calibration |
+|---|---|---|
+| Open by bundle ID | [dev.savrion.desktop](https://github.com/savrion-app/savrion/blob/v0.2.0/packaging/mac/bundle.mjs#L35) | Correct release opens on the dedicated Mac |
+| New chat | [Command translation](https://github.com/savrion-app/savrion/blob/v0.2.0/ui/src/command.ts#L19-L31) and [Cmd+N](https://github.com/savrion-app/savrion/blob/v0.2.0/ui/src/keys.tsx#L41) | New thread keeps the intended project and agent and focuses the composer |
+| Send | [Enter in the composer](https://github.com/savrion-app/savrion/blob/v0.2.0/ui/src/composer.tsx#L623-L633) | Idle composer, no menu, composition or dictation, exactly one intended submission |
+
+Five fields remain unfilled on both hosts. Measure composerRect, threadRect and focusClick, inspect masks and check whether any launchAgents exist. A real profile overrides the draft actions. The operator must verify all three actions and the reset boundaries before the five-run gate.
+
 The [Linux conformance run](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51873382649) passed the upstream checkAdapter function for the registered draft with no app installed. Its eight unfilled fields were composerRect, threadRect, focusClick, masks, launchAgents, timed.launch, timed.newThread and timed.send. Inspect each during calibration. For example, an empty launchAgents list is appropriate if there are no launch agents. An interface pass does not imply a usable profile.
