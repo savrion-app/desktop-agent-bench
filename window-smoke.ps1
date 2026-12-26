@@ -1,4 +1,4 @@
-# Fixture only. Copy alongside the toolkit sources before dispatch.
+param([switch]$Close)
 $ErrorActionPreference='Stop'
 if (-not $IsWindows -or [IntPtr]::Size -ne 8 -or -not [Environment]::UserInteractive -or
     $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:GITHUB_ACTIONS -cne 'true' -or
@@ -11,7 +11,14 @@ $run=$null
 $compiler=$null
 $stage='compile'
 try {
-    $source=('windows-fast.cs','job-launch.cs','visible-window.cs' | ForEach-Object {
+    $files=@('windows-fast.cs','job-launch.cs','visible-window.cs')
+    $fixture='window-fixture.cs'
+    if($Close){
+        if($env:WINDOW_RELAUNCH_DISPOSABLE -cne '1'){throw 'Missing opt-in'}
+        $files+='graceful-close.cs'
+        $fixture='close-fixture.cs'
+    }
+    $source=($files | ForEach-Object {
         Get-Content -LiteralPath (Join-Path $PSScriptRoot $_) -Raw
     }) -join [Environment]::NewLine
     Add-Type -TypeDefinition $source
@@ -26,7 +33,7 @@ try {
     $config.RedirectStandardOutput=$true
     $config.RedirectStandardError=$true
     foreach($part in @('/nologo','/target:winexe','/platform:x64','/define:DISPOSABLE_RUNNER',
-        '/r:System.Windows.Forms.dll','/r:System.Drawing.dll',"/out:$exe",(Join-Path $PSScriptRoot 'window-fixture.cs'))) {
+        '/r:System.Windows.Forms.dll','/r:System.Drawing.dll',"/out:$exe",(Join-Path $PSScriptRoot $fixture))) {
         $config.ArgumentList.Add($part)
     }
     $compiler=[Diagnostics.Process]::Start($config)
@@ -34,6 +41,23 @@ try {
     $errTask=$compiler.StandardError.ReadToEndAsync()
     if(-not $compiler.WaitForExit(30000) -or $compiler.ExitCode -ne 0) { throw 'compile' }
     $null=New-Item -ItemType File -Path (Join-Path $dir 'hosted-smoke-only')
+    if($Close){
+        foreach($mode in 'exit','ignore','hide','linger'){
+            $stage=$mode
+            [IO.File]::WriteAllText((Join-Path $dir 'scenario'),$mode)
+            $run=[SavrionTrial.Launch]::new($exe)
+            $gate=[SavrionTrial.WindowObserver]::ObserveThenClose($run)
+            $gate | ConvertTo-Json -Compress -Depth 4
+            $expected=if($mode -eq 'exit'){'drained'}else{'incomplete'}
+            if($gate.Outcome -cne $expected -or
+                [IO.File]::ReadAllText((Join-Path $dir 'requested')) -cne $mode -or
+                $run.Root.HasExited -ne ($mode -in 'exit','linger')){throw 'Wrong outcome'}
+            $run.Dispose()
+            $run=$null
+        }
+        'Synthetic close checks passed'
+        return
+    }
     $stage='launch'
     $run=[SavrionTrial.Launch]::new($exe)
     $before=[Diagnostics.Stopwatch]::GetTimestamp()

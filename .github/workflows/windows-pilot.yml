@@ -10,7 +10,7 @@ on:
         description: Check window visibility on a disposable desktop before optional launch timing
         type: choice
         default: 'off'
-        options: ['off', 'fixture', 'products']
+        options: ['off', 'fixture', 'products', 'close-fixture']
       extended:
         description: With resident and server2025, sample every five seconds for five minutes
         type: boolean
@@ -49,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        product: ${{ fromJSON((inputs.smoke || inputs.visible == 'fixture') && '["control"]' || '["savrion","t3","orca"]') }}
+        product: ${{ fromJSON((inputs.smoke || inputs.visible == 'fixture' || inputs.visible == 'close-fixture') && '["control"]' || '["savrion","t3","orca"]') }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -66,6 +66,13 @@ jobs:
           WINDOW_OBSERVER_DISPOSABLE: '1'
         shell: pwsh
         run: ./window-smoke.ps1
+      - name: Check normal close, ignored close, hidden window and lingering child
+        if: inputs.visible == 'close-fixture'
+        shell: pwsh
+        env:
+          WINDOW_OBSERVER_DISPOSABLE: '1'
+          WINDOW_RELAUNCH_DISPOSABLE: '1'
+        run: ./window-smoke.ps1 -Close
       - name: Require EX2 touch and release on this runner
         if: inputs.resident || inputs.smoke || (inputs.server2025 && inputs.visible == 'off')
         shell: pwsh
@@ -84,7 +91,7 @@ jobs:
         shell: pwsh
         run: ./joint.test.ps1 -SyntheticJob
       - name: Verify the pinned installer and run the selected observation
-        if: ${{ !inputs.smoke && inputs.visible != 'fixture' }}
+        if: ${{ !inputs.smoke && inputs.visible != 'fixture' && inputs.visible != 'close-fixture' }}
         shell: pwsh
         env:
           DISCOVERY_ONLY: ${{ inputs.discovery }}

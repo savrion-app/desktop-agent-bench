@@ -65,6 +65,7 @@ namespace SavrionTrial {
         internal readonly WindowReport R = new WindowReport();
         readonly uint root;
         long first, current;
+        internal long FirstKey => first;
         double previousStart, streakStart;
         internal WindowTrace(uint pid) {
             if(pid==0) throw new ArgumentException();
@@ -135,7 +136,7 @@ namespace SavrionTrial {
         }
     }
 
-    public static class WindowObserver {
+    public static partial class WindowObserver {
         [StructLayout(LayoutKind.Sequential)] struct Point { internal int X,Y; }
         [StructLayout(LayoutKind.Sequential)] struct Rect { internal int L,T,R,B; }
         internal delegate bool Visit(IntPtr hwnd,IntPtr data);
@@ -212,7 +213,8 @@ namespace SavrionTrial {
                 Env("RUNNER_ENVIRONMENT")!="github-hosted" || Env("WINDOW_OBSERVER_DISPOSABLE")!="1")
                 throw new InvalidOperationException("Disposable hosted workflow required.");
         }
-        public static WindowReport Observe(Launch launch) {
+        public static WindowReport Observe(Launch launch) => ObserveCore(launch,out _);
+        static WindowReport ObserveCore(Launch launch,out long firstKey) {
             RequireHosted();
             var trace=new WindowTrace(launch.Source.Root);
             var clock=launch.Clock;
@@ -232,6 +234,7 @@ namespace SavrionTrial {
                     if(launch.Root.HasExited) { trace.R.Outcome="root-exited"; break; }
                     if(trace.Sample(begin,clock.Elapsed.TotalMilliseconds,samples)) break;
                 }
+                firstKey=trace.FirstKey;
                 return trace.R;
             } finally {
                 if(SetThreadDpiAwarenessContext(prior)==IntPtr.Zero) throw new InvalidOperationException();
