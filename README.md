@@ -2,21 +2,25 @@
 
 Compare desktop coding agents on the same computer. Generate the same project and chat history, balance the order of runs and keep missed inputs in the results.
 
-**Source preview by the Savrion team.** The only cross-product measurements so far are Windows installer downloads. Startup, memory and CPU comparisons need matched desktop runs. The example timings are invented to show how the tools work.
+**Source preview by the Savrion team.** We measured Windows installer downloads and the files placed in each app folder. Startup, memory and CPU comparisons need matched desktop runs. The example timings are invented to show how the tools work.
 
-## Windows x64 downloads
+## Windows x64 downloads and app folders
 
 ![Windows installer downloads for three pinned releases](poster.svg)
 
 [Mobile graphic](mobile.svg) · [Desktop comparison protocol](COMPARISON.md)
 
-| Released build | Installer | Exact bytes |
-|---|---:|---:|
-| [Savrion 0.2.0](https://github.com/savrion-app/savrion/releases/tag/v0.2.0) | 14.75 MB | 14,746,427 |
-| [Orca 1.4.323](https://github.com/stablyai/orca/releases/tag/v1.4.323) | 274.13 MB | 274,130,608 |
-| [T3 Code 0.1.17](https://github.com/pingdotgg/t3code/releases/tag/v0.1.17) | 438.09 MB | 438,090,624 |
+| Released build | Download | App folder | Files |
+|---|---:|---:|---:|
+| [Savrion 0.2.0](https://github.com/savrion-app/savrion/releases/tag/v0.2.0) | 14.75 MB | 48.19 MB | 6 |
+| [Orca 1.4.323](https://github.com/stablyai/orca/releases/tag/v1.4.323) | 274.13 MB | 912.30 MB | 5,915 |
+| [T3 Code 0.1.17](https://github.com/pingdotgg/t3code/releases/tag/v0.1.17) | 438.09 MB | 989.23 MB | 72 |
 
-These are the initial downloads for three pinned releases. Shared runtimes and later downloads can change the total. Codex is excluded until we have an equivalent standalone Windows installer. [Check the exact filenames and collection date](downloads.json).
+The app folder counts logical file bytes before the pilot launches the app. It excludes shared runtimes such as WebView2, files elsewhere and later downloads. Total disk use can differ. MB means 1,000,000 bytes.
+
+[First run](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51867476734) and [repeat](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51867651642) returned identical file counts and byte totals on fresh Windows Server 2022 runners. [Exact results](install-folders.json) · [Method](PILOT.md#install-folder-only)
+
+Codex is excluded until we have an equivalent standalone Windows installer. [Check the exact filenames and collection date](downloads.json).
 
 ## Try it in a minute
 

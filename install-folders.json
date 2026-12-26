@@ -1,0 +1,86 @@
+[
+  {
+    "run": "51867476734",
+    "job": "160356475351",
+    "commit": "2297cd7dd814625c83973a823021319355cac1c1",
+    "measurement": {
+      "files": 6,
+      "logicalBytes": 48193093,
+      "schema": "install-folder-v1",
+      "product": "savrion",
+      "version": "v0.2.0",
+      "installerBytes": 14746427,
+      "sha256": "4e60adb1b1be51a4b463b3e4c7b35a8d72d45d7437be47fee2eafcafb3ab466f"
+    }
+  },
+  {
+    "run": "51867476734",
+    "job": "160356475430",
+    "commit": "2297cd7dd814625c83973a823021319355cac1c1",
+    "measurement": {
+      "files": 5915,
+      "logicalBytes": 912295700,
+      "schema": "install-folder-v1",
+      "product": "orca",
+      "version": "v1.4.323",
+      "installerBytes": 274130608,
+      "sha256": "eb0bcb801d48458f4be079677072821d0cc90f09254e61c173cec2a11f188b15"
+    }
+  },
+  {
+    "run": "51867476734",
+    "job": "160356475162",
+    "commit": "2297cd7dd814625c83973a823021319355cac1c1",
+    "measurement": {
+      "files": 72,
+      "logicalBytes": 989230805,
+      "schema": "install-folder-v1",
+      "product": "t3",
+      "version": "v0.1.17",
+      "installerBytes": 438090624,
+      "sha256": "f880fbfe8fad8b880a751d4e658ba4e6ca5a4a3129a3f3b3748a1181790263e1"
+    }
+  },
+  {
+    "run": "51867651642",
+    "job": "160357042497",
+    "commit": "2297cd7dd814625c83973a823021319355cac1c1",
+    "measurement": {
+      "files": 6,
+      "logicalBytes": 48193093,
+      "schema": "install-folder-v1",
+      "product": "savrion",
+      "version": "v0.2.0",
+      "installerBytes": 14746427,
+      "sha256": "4e60adb1b1be51a4b463b3e4c7b35a8d72d45d7437be47fee2eafcafb3ab466f"
+    }
+  },
+  {
+    "run": "51867651642",
+    "job": "160357042439",
+    "commit": "2297cd7dd814625c83973a823021319355cac1c1",
+    "measurement": {
+      "files": 5915,
+      "logicalBytes": 912295700,
+      "schema": "install-folder-v1",
+      "product": "orca",
+      "version": "v1.4.323",
+      "installerBytes": 274130608,
+      "sha256": "eb0bcb801d48458f4be079677072821d0cc90f09254e61c173cec2a11f188b15"
+    }
+  },
+  {
+    "run": "51867651642",
+    "job": "160357042289",
+    "commit": "2297cd7dd814625c83973a823021319355cac1c1",
+    "measurement": {
+      "files": 72,
+      "logicalBytes": 989230805,
+      "schema": "install-folder-v1",
+      "product": "t3",
+      "version": "v0.1.17",
+      "installerBytes": 438090624,
+      "sha256": "f880fbfe8fad8b880a751d4e658ba4e6ca5a4a3129a3f3b3748a1181790263e1"
+    }
+  }
+]
