@@ -4,6 +4,21 @@ Each app ran on a separate Windows Server 2025 machine with four logical process
 
 ## Five open scripted chats
 
+### Did every reply grow?
+
+Yes. In the [second Windows run](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51894551619), Savrion 0.2.0 used **128.89 MB median private working set** and **0.365% mean machine CPU** across 15 seconds. The highest sample was 132.92 MB. The installed app ran one built-in fake agent at 0.04× speed. All five replies finished with exactly the expected text.
+
+| Reply length in characters | Chat 1 | Chat 2 | Chat 3 | Chat 4 | Chat 5 |
+|---|---:|---:|---:|---:|---:|
+| Before sampling | 331 | 271 | 211 | 166 | 106 |
+| After sampling | 616 | 556 | 496 | 436 | 376 |
+
+Windows UI Automation opened each scripted chat in order and checked that the partial answer matched the beginning of its expected reply. The two passes bracketed the measurement, so their times include switching between chats. They show progress between visits but cannot establish continuous simultaneous output. The workload excludes real model processes and inference. No equivalent T3 Code or Orca trial has passed.
+
+Run `node replay-five.mjs` to verify [these samples](five-51894551619.json) and the earlier run. The second run used `visible=sav-five` and `server2025=true` at commit `76d5f57`. It used longer replies and delayed sampling to allow partial answers to appear, so the two runs should not be pooled.
+
+### Earlier run with open turns only
+
 Savrion 0.2.0 recorded **134.78 MB median private working set** and **0.416% mean machine CPU** in [one Windows run](https://github.com/savrion-app/desktop-agent-bench/actions/runs/51893655132). The largest of 15 roughly one-second samples was 134.93 MB. Shared pages are excluded. CPU sums the app job's CPU time over 15.015 seconds and divides by elapsed time and four logical processors.
 
 The installed app used its built-in fake agent at 0.04× speed. Five distinct turns were open at both ends of the sample and all five later returned the expected text. The check cannot tell whether each chat streamed or rendered updates during sampling. This measures a slow replay in one app, with no live model inference. It cannot rank products or predict the cost of five real agents.
