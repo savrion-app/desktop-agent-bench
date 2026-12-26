@@ -10,7 +10,7 @@ on:
         description: Check window visibility on a disposable desktop before optional launch timing
         type: choice
         default: 'off'
-        options: ['off', 'fixture', 'products', 'close-fixture', 'repeat', 'after-close', 'repeat-minute']
+        options: ['off', 'fixture', 'products', 'close-fixture', 'repeat', 'after-close', 'repeat-minute', 'startup']
       extended:
         description: With resident and server2025, sample every five seconds for five minutes
         type: boolean
@@ -49,7 +49,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        product: ${{ fromJSON((inputs.smoke || inputs.visible == 'fixture' || inputs.visible == 'close-fixture') && '["control"]' || '["savrion","t3","orca"]') }}
+        product: ${{ fromJSON(inputs.visible == 'startup' && '["savrion"]' || (inputs.smoke || inputs.visible == 'fixture' || inputs.visible == 'close-fixture') && '["control"]' || '["savrion","t3","orca"]') }}
+        trace: ${{ fromJSON(inputs.visible == 'startup' && '["early","late"]' || '["none"]') }}
+    name: ${{ inputs.visible == 'startup' && format('startup ({0})', matrix.trace) || format('inspect ({0})', matrix.product) }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -62,11 +64,15 @@ jobs:
           if ('${{ inputs.extended && !(inputs.resident && inputs.server2025) }}' -eq 'true') { throw 'Extended requires resident on Server 2025.' }
           if ('${{ inputs.visible != 'off' && (inputs.resident || inputs.smoke || inputs.discovery || inputs.folder || inputs.diagnostic) }}' -eq 'true') { throw 'Window checks run separately.' }
       - name: Observe a known sequence of synthetic windows
-        if: inputs.visible == 'fixture' || inputs.visible == 'products'
+        if: inputs.visible == 'fixture' || inputs.visible == 'products' || inputs.visible == 'startup'
         env:
           WINDOW_OBSERVER_DISPOSABLE: '1'
         shell: pwsh
         run: ./window-smoke.ps1
+      - name: Check synthetic startup member timestamps
+        if: inputs.visible == 'startup'
+        shell: pwsh
+        run: ./startup-members-check.ps1
       - name: Check normal close, ignored close, hidden window and lingering child
         if: inputs.visible == 'close-fixture' || inputs.visible == 'repeat' || (inputs.visible == 'after-close' || inputs.visible == 'repeat-minute')
         shell: pwsh
@@ -97,6 +103,7 @@ jobs:
         shell: pwsh
         env:
           DISCOVERY_ONLY: ${{ inputs.discovery }}
+          STARTUP_TRACE: ${{ matrix.trace }}
           DIAGNOSTIC_ONLY: ${{ inputs.diagnostic }}
           INSTALL_ONLY: ${{ inputs.folder }}
           AFTER_CLOSE: ${{ (inputs.visible == 'after-close' || inputs.visible == 'repeat-minute') && '1' || '0' }}

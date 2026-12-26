@@ -35,6 +35,8 @@ function Write-PanelEvidence($app,[long]$window,$Product,$phase){
 }
 $state='setup'
 $visible=$env:WINDOW_OBSERVER_DISPOSABLE -ceq '1'
+$startup=$env:STARTUP_TRACE -cin 'early','late'
+if($startup -and (!$visible -or $Product -ne 'savrion' -or $env:WINDOW_RELAUNCH_DISPOSABLE -eq '1')){throw 'Invalid startup session'}
 $repeat=$env:WINDOW_RELAUNCH_DISPOSABLE -ceq '1'
 $afterClose=$env:AFTER_CLOSE -ceq '1'
 $repeatMinute=$env:REPEAT_MINUTE -ceq '1'
@@ -58,6 +60,7 @@ try {
     if($Resident){$sources+='resident.cs'}
     if($joint){$sources+='joint.cs'}
     if($visible){$sources+='visible-window.cs'}
+    if($startup){$sources+=@('diagnostic-cpu.cs','diagnostic-bridge.cs','startup-members.cs')}
     if($repeat){$sources+='graceful-close.cs'}
     if($afterClose){$sources+=@('resident.cs','after-close.cs')}
     Add-Type -TypeDefinition (($sources | ForEach-Object {Get-Content -LiteralPath $_ -Raw}) -join [Environment]::NewLine)
@@ -178,9 +181,20 @@ try {
     }
     if($visible){
         $state='window observation'
+        if($startup -and $env:STARTUP_TRACE -ceq 'late'){
+            while(($left=4000-$app.Clock.Elapsed.TotalMilliseconds) -gt 0){[Threading.Thread]::Sleep([int][Math]::Ceiling($left))}
+        }
+        $pollStart=$app.Clock.Elapsed.TotalMilliseconds
         $report=[SavrionTrial.WindowObserver]::Observe($app)
         $data=[ordered]@{product=$Product;version=$row.tag;os=[Environment]::OSVersion.Version.ToString();observation=$report}
-        Write-Output ('WINDOWSCAN '+($data|ConvertTo-Json -Compress -Depth 4))
+        if($startup){
+            $state='startup membership'
+            $data.mode=$env:STARTUP_TRACE
+            $data.pollRequestedMs=$pollStart
+            $data.snapshotMs=$app.Clock.Elapsed.TotalMilliseconds
+            $data.members=$app.Source.StartupMembers($exe)
+            Write-Output ('STARTTRACE '+($data|ConvertTo-Json -Compress -Depth 6))
+        }else{Write-Output ('WINDOWSCAN '+($data|ConvertTo-Json -Compress -Depth 4))}
         if($report.Outcome -ne 'observed' -or $report.Cutoff -or $null -eq $report.ConfirmedMs){throw 'unconfirmed window'}
         return
     }
