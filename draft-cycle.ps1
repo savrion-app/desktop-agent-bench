@@ -10,9 +10,14 @@ function Test-DraftCycle([scriptblock]$Inspect,[scriptblock]$Wait) {
         $expected=$s.Identity
         $value=if($step -eq 'retained'){'x'}else{''}
         $current=$s.Pattern.Current
-        if($current.IsReadOnly -isnot [bool] -or $current.IsReadOnly -or
-           $current.Value -isnot [string] -or !$current.Value.Equals($value)){throw 'value'}
-        if($step -eq 'write'){$s.Pattern.SetValue('x')}
-        if($step -eq 'retained'){$s.Pattern.SetValue('')}
+        if($current.IsReadOnly -isnot [bool] -or $current.IsReadOnly){throw 'value'}
+        $actual=$current.Value
+        if($actual -isnot [string]){throw 'value'}
+        if(!$actual.Equals($value)){
+            if($actual -cin "`r","`n","`r`n"){throw "separator-$step"}
+            throw "value-$step"
+        }
+        if($step -eq 'write'){try{$s.Pattern.SetValue('x')}catch{throw 'write-error'}}
+        if($step -eq 'retained'){try{$s.Pattern.SetValue('')}catch{throw 'clear-error'}}
     }
 }

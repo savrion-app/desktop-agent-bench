@@ -217,7 +217,12 @@ public static class SetupWindow {
                     if($snapshot.Identity -cne $expectedEditor){throw 'changed'}
                     $snapshot
                 } {Start-Sleep -Milliseconds 550}
-            }catch{exit 3410}
+            }catch{
+                $errors=@('identity','changed','value','value-initial','value-write','value-retained',
+                    'value-cleared','value-settled','write-error','clear-error','separator-initial',
+                    'separator-write','separator-retained','separator-cleared','separator-settled')
+                exit (3411+[array]::IndexOf($errors,$_.Exception.Message))
+            }
         }
         exit 0
     }
