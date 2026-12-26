@@ -93,6 +93,10 @@ public static class SetupWindow {
             $failureCode=0
             $panel=Get-T3PanelEvidence $root $nodes $Owner -FailureCode ([ref]$failureCode)
             if($failureCode){exit $failureCode}
+            # The first tree can exist before the optional onboarding button is rendered.
+            # Only poll a clean, incomplete first view before any action in key mode.
+            if($env:DRAFT_KEY -ceq '1' -and $allowEmpty -and $panel.complete -and
+               !$panel.skipButton -and !$panel.conflictingScreen){return $null}
             $code=3100
             foreach($key in 'complete','skipButton','uniqueSkipButton','visibleSkip','enabledSkip','focusableSkip',
                 'invokeAvailable','uniqueWelcome','uniqueSignInCaption','sharedPanel','sharedDocument','optionalSkipCandidate'){
