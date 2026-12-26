@@ -37,6 +37,8 @@ $state='setup'
 $visible=$env:WINDOW_OBSERVER_DISPOSABLE -ceq '1'
 $repeat=$env:WINDOW_RELAUNCH_DISPOSABLE -ceq '1'
 $afterClose=$env:AFTER_CLOSE -ceq '1'
+$repeatMinute=$env:REPEAT_MINUTE -ceq '1'
+if($repeatMinute -and !$afterClose){throw 'Requires post-close observation'}
 if($afterClose -and (!$repeat -or [Environment]::OSVersion.Version.Build -ne 26100)){throw 'Invalid post-close mode'}
 if($repeat -and !$visible){throw 'Repeat launch requires the window probe.'}
 if($visible -and ($Resident -or $InstallOnly -or $Diagnostic -or $Discovery)){throw 'Window checks run separately.'}
@@ -144,14 +146,21 @@ try {
         $data=[ordered]@{schema='close-v2';product=$Product;version=$row.tag;os=[Environment]::OSVersion.Version.ToString()
             comparable=$false;first=$gate.Trial;recheckStartMs=$gate.RecheckStartMs;recheck=$gate.Recheck;close=$gate.Outcome
             afterTimeout=$gate.AfterTimeout;second=$null}
+        $restart=$gate.Drained -and !$afterClose
         if($afterClose){
             $state='post-close memory'
             $data.schema='after-close-v1'
+            if($repeatMinute){$data.schema='repeat-minute-v1';$data.confirmedExit=$false}
             if($gate.Drained -or $gate.Outcome -eq 'incomplete'){
                 $data.readings=@([SavrionTrial.AfterClose]::Capture($app,$gate,10)
                     [SavrionTrial.AfterClose]::Capture($app,$gate,60))
+                if($repeatMinute){
+                    $restart=[SavrionTrial.AfterClose]::ConfirmExit($app,$data.readings[1])
+                    $data.confirmedExit=$restart
+                }
             }
-        } elseif($gate.Drained){
+        }
+        if($restart){
             $app.Dispose()
             $app=$null
             $state='version recheck'
@@ -163,7 +172,7 @@ try {
         }
         Write-Output ('CLOSESCAN '+($data|ConvertTo-Json -Compress -Depth 6))
         if($gate.Outcome -notin 'drained','incomplete','ineligible'){throw 'unexpected close result'}
-        if(!$afterClose -and $gate.Drained -and ($data.second.Outcome -ne 'observed' -or $data.second.Cutoff -or
+        if($restart -and ($data.second.Outcome -ne 'observed' -or $data.second.Cutoff -or
             $null -eq $data.second.ConfirmedMs)){throw 'unconfirmed repeat'}
         return
     }

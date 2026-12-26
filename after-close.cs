@@ -5,6 +5,7 @@ namespace SavrionTrial {
         public double ElapsedMs, ScanMs;
         public bool RootRunning;
         public long PrivateResidentBytes;
+        internal uint LifetimeCount;
 
         internal static AfterClose Sample(ISource source, Func<uint,long,long> read,
             Action<Roster> verify, Func<bool> running, Func<double> clock,int seconds) {
@@ -29,8 +30,31 @@ namespace SavrionTrial {
             double end=clock();
             if(!double.IsFinite(begin) || !double.IsFinite(end) || begin<seconds*1000 || end<begin ||
                end>seconds*1000+1000) throw new InvalidOperationException();
-            return new AfterClose {TargetSeconds=seconds,ElapsedMs=begin,ScanMs=end-begin,
+            return new AfterClose {TargetSeconds=seconds,ElapsedMs=begin,ScanMs=end-begin,LifetimeCount=after.Ever,
                 RootRunning=live,ActiveProcesses=ids.Count,PrivateResidentBytes=sum};
+        }
+
+        internal static bool Empty(AfterClose reading,int? exitCode,Func<Roster> members,
+            Func<long> clock,Action pause) {
+            if(reading.TargetSeconds!=60 || reading.RootRunning || reading.ActiveProcesses!=0 ||
+               reading.PrivateResidentBytes!=0 || reading.LifetimeCount==0 || exitCode!=0) return false;
+            long start=clock();
+            for(;;) {
+                var now=members();
+                if(now.Ever!=reading.LifetimeCount || now.Ids.Length!=0) return false;
+                long elapsed=clock()-start;
+                if(elapsed<0 || elapsed>1000) return false;
+                if(elapsed>=250) return true;
+                pause();
+            }
+        }
+
+        public static bool ConfirmExit(Launch app,AfterClose reading) {
+            WindowObserver.RequireHosted();
+            try {
+                return Empty(reading,app.Root.HasExited?app.Root.ExitCode:(int?)null,
+                    app.Source.Members,()=>app.Clock.ElapsedMilliseconds,()=>Thread.Sleep(50));
+            } finally { GC.KeepAlive(app); }
         }
 
         public static AfterClose Capture(Launch app,CloseReport gate,int seconds) {

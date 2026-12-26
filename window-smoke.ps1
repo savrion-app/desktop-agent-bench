@@ -59,6 +59,11 @@ try {
                 $reading | ConvertTo-Json -Compress
                 if(($reading.PrivateResidentBytes -eq 0) -ne ($mode -eq 'exit') -or
                     $reading.RootRunning -ne ($mode -in 'ignore','hide')){throw 'Wrong memory state'}
+                if($mode -eq 'linger' -and $env:REPEAT_MINUTE -ceq '1'){
+                    $late=[SavrionTrial.AfterClose]::Capture($run,$gate,60)
+                    if(![SavrionTrial.AfterClose]::ConfirmExit($run,$late)){throw 'Late exit not confirmed'}
+                    'Synthetic delayed exit confirmed at one minute'
+                }
             }
             if($gate.Outcome -cne $expected -or
                 [IO.File]::ReadAllText((Join-Path $dir 'requested')) -cne $mode -or

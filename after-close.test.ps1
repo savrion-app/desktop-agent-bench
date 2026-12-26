@@ -4,6 +4,14 @@ $src=($files | ForEach-Object {Get-Content -Raw -LiteralPath (Join-Path $PSScrip
 $mock=@'
 namespace SavrionTrial {
     public sealed class AfterFake : ISource {
+        public static bool Confirm(string mode) {
+            long ms=0;
+            var reading=new AfterClose {TargetSeconds=mode=="early"?10:60,LifetimeCount=2,
+                RootRunning=mode=="live",ActiveProcesses=mode=="busy"?1:0};
+            return AfterClose.Empty(reading,mode=="bad"?4:0,
+                ()=>new Roster(mode=="added" && ms>0?3u:2u,mode=="returned" && ms>0?new uint[]{8}:Array.Empty<uint>()),
+                ()=>ms,()=>ms+=mode=="late"?1100:50);
+        }
         public uint Root=>7;
         public long RootBirth=>21;
         public void Dispose()=>throw new Exception();
@@ -38,4 +46,7 @@ foreach($mode in 'negative','zero','early','late','added','duplicate','replaced'
     try{$null=[SavrionTrial.AfterFake]::Test($mode)}catch [InvalidOperationException]{continue}
     throw "Accepted $mode"
 }
-'Passed 13 post-close memory checks'
+foreach($mode in 'ok','early','live','busy','bad','added','returned','late'){
+    if([SavrionTrial.AfterFake]::Confirm($mode) -ne ($mode -eq 'ok')){throw "Bad late exit $mode"}
+}
+'Passed 21 post-close memory checks'
