@@ -46,7 +46,7 @@ namespace SavrionTrial {
             if (!ok) throw new Win32Exception(Marshal.GetLastWin32Error(), "Isolated Windows launch failed.");
         }
 
-        static string EnvironmentBlock(bool webViewDiscovery) {
+        static string EnvironmentBlock(bool webViewDiscovery,string replayData) {
             var vars = new SortedDictionary<string,string>(StringComparer.OrdinalIgnoreCase);
             foreach (var key in new[] { "SystemRoot", "windir", "SystemDrive", "TEMP", "TMP", "USERPROFILE",
                 "LOCALAPPDATA", "APPDATA", "ProgramData", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432",
@@ -60,6 +60,10 @@ namespace SavrionTrial {
             vars["DO_NOT_TRACK"] = "1";
             vars["ORCA_TELEMETRY_DISABLED"] = "1";
             if(webViewDiscovery) vars["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"]="--force-renderer-accessibility";
+            if(replayData!=null) {
+                vars["SAVRION_DATA"]=replayData;
+                vars["SAVRION_FAKE_STARTS"]=Path.Combine(replayData,"replay-starts");
+            }
             var block = new StringBuilder();
             foreach (var pair in vars) block.Append(pair.Key).Append('=').Append(pair.Value).Append('\0');
             return block.ToString(); // StringToHGlobalUni adds the second NUL.
@@ -67,9 +71,17 @@ namespace SavrionTrial {
         public Launch(string absoluteExe) : this(absoluteExe,false,false) {}
         public Launch(string absoluteExe,bool webViewDiscovery,bool electronDiscovery)
             : this(absoluteExe,webViewDiscovery,electronDiscovery,false) {}
+        public static Launch Replay(string absoluteExe,string data) {
+            if(Environment.GetEnvironmentVariable("SAV_REPLAY")!="1" ||
+               Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted" ||
+               !String.Equals(Path.GetFileName(absoluteExe),"savrion.exe",StringComparison.OrdinalIgnoreCase) ||
+               !Path.IsPathFullyQualified(data) || !Directory.Exists(data) || Directory.GetFileSystemEntries(data).Length!=0)
+                throw new InvalidOperationException();
+            return new Launch(absoluteExe,false,false,false,data);
+        }
         public static Launch Activation(string absoluteExe) =>
             new Launch(absoluteExe,false,false,true);
-        private Launch(string absoluteExe,bool webViewDiscovery,bool electronDiscovery,bool pinBeforeResume) {
+        private Launch(string absoluteExe,bool webViewDiscovery,bool electronDiscovery,bool pinBeforeResume,string replayData=null) {
             if(webViewDiscovery && electronDiscovery) throw new ArgumentException();
             if (!OperatingSystem.IsWindows() || IntPtr.Size != 8 || String.IsNullOrWhiteSpace(absoluteExe) ||
                 !Path.IsPathFullyQualified(absoluteExe) || absoluteExe.Length < 4 || absoluteExe[1] != ':' ||
@@ -78,6 +90,7 @@ namespace SavrionTrial {
                 throw new ArgumentException("Expected a local absolute Windows executable.");
             var exe = Path.GetFullPath(absoluteExe);
             var command = new StringBuilder("\"" + exe + "\"");
+            if(replayData!=null) command.Append(" --fake");
             if(electronDiscovery) command.Append(" --force-renderer-accessibility");
             var cwd = Path.GetDirectoryName(exe);
             var zero = IntPtr.Zero;
@@ -107,7 +120,7 @@ namespace SavrionTrial {
                 Require(UpdateProcThreadAttribute(list,0,(IntPtr)0x20002,values+IntPtr.Size,(IntPtr)IntPtr.Size,zero,zero));
                 var startup = new Startup { Size=(uint)Marshal.SizeOf<Startup>(), Attributes=list, Flags=0x100,
                     Input=sink.DangerousGetHandle(), Output=sink.DangerousGetHandle(), Error=sink.DangerousGetHandle() };
-                env = Marshal.StringToHGlobalUni(EnvironmentBlock(webViewDiscovery));
+                env = Marshal.StringToHGlobalUni(EnvironmentBlock(webViewDiscovery,replayData));
                 // No console. GUI visibility remains under the application’s control.
                 Clock.Start();
                 Require(CreateProcessW(exe,command,zero,zero,true,0x08000000|0x80000|0x400|4,env,cwd,ref startup,out child));

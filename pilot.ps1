@@ -35,6 +35,11 @@ function Write-PanelEvidence($app,[long]$window,$Product,$phase){
 }
 $state='setup'
 $visible=$env:WINDOW_OBSERVER_DISPOSABLE -ceq '1'
+$replayMode=$env:SAV_REPLAY -ceq '1'
+if($replayMode -and (!$visible -or $Product -cne 'savrion' -or [Environment]::OSVersion.Version.Build -ne 26100 -or
+    $env:WINDOW_RELAUNCH_DISPOSABLE -eq '1' -or $env:DRAFT_CYCLE -eq '1' -or $env:STARTUP_TRACE -cne 'none')){
+    throw 'Wrong replay mode'
+}
 $draft=$env:DRAFT_CYCLE -ceq '1'
 $orcaWizard=$env:ORCA_WIZARD -ceq '1'
 if($orcaWizard -and (!$visible -or $Product -cne 'orca' -or $env:WINDOW_RELAUNCH_DISPOSABLE -eq '1' -or
@@ -177,7 +182,12 @@ try {
     }
     $state='launch'
     if($orcaWizard -and (Test-Path -LiteralPath (Join-Path $env:APPDATA 'Orca'))){throw 'Existing data directory'}
-    $app=[SavrionTrial.Launch]::new($exe,($Discovery -and $Product -eq 'savrion'),($orcaWizard -or $setupT3 -or ($Discovery -and $Product -ne 'savrion')))
+    if($replayMode){
+        if($row.tag -cne 'v0.2.0' -or $spec.sha -cne '4e60adb1b1be51a4b463b3e4c7b35a8d72d45d7437be47fee2eafcafb3ab466f'){throw 'version'}
+        $dataPath=Join-Path $base 'fresh-replay'
+        $null=New-Item $dataPath -ItemType Directory
+        $app=[SavrionTrial.Launch]::Replay($exe,$dataPath)
+    }else{$app=[SavrionTrial.Launch]::new($exe,($Discovery -and $Product -eq 'savrion'),($orcaWizard -or $setupT3 -or ($Discovery -and $Product -ne 'savrion')))}
     if($repeat){
         $state='close eligibility'
         $gate=[SavrionTrial.WindowObserver]::ObserveThenClose($app,$true)
@@ -232,6 +242,27 @@ try {
         }else{Write-Output ('WINDOWSCAN '+($data|ConvertTo-Json -Compress -Depth 4))}
         $state=if($report.Outcome -eq 'timeout'){'window timeout'}else{'window confirmation'}
         if($report.Outcome -ne 'observed' -or $report.Cutoff -or $null -eq $report.ConfirmedMs){throw 'unconfirmed window'}
+        if($replayMode){
+            $state='replay engine'
+            Start-Sleep -Seconds 8
+            $app.Root.Refresh()
+            $window=$app.Root.MainWindowHandle.ToInt64()
+            if(!$window -or $app.Root.HasExited -or !(Get-ChildItem -LiteralPath $dataPath -Force)){throw 'initialization'}
+            $engine=Join-Path $dest 'savrion-engine.exe'
+            $members=@(Get-CimInstance Win32_Process -Filter "Name='savrion-engine.exe'" | Where-Object {
+                $_.ExecutablePath -eq $engine -and $_.ParentProcessId -eq $app.Root.Id -and
+                $_.ProcessId -in $app.Source.Members().Ids -and $_.CommandLine -cmatch '(?:^| )--fake(?: |$)'
+            })
+            if($members.Count -ne 1){throw 'engine'}
+            $null=$app.Source.Read($members[0].ProcessId)
+            $state='replay surface'
+            $info=& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ./replay-panel.ps1 -Window $window -Owner $app.Root.Id 2>$null
+            if($LASTEXITCODE -ne 0 -or $info -isnot [string] -or $info -cnotmatch '\A[01]{8}\z'){throw 'surface'}
+            $app.Root.Refresh()
+            if($app.Root.HasExited -or $app.Root.MainWindowHandle.ToInt64() -ne $window -or $members[0].ProcessId -notin $app.Source.Members().Ids){throw 'changed'}
+            Write-Output "REPLAYCHECK engine fake, fresh data, two stable panel observations $info"
+            return
+        }
         if($draft -or $setupT3 -or $orcaWizard){
             $state='editor or onboarding ownership'
             $helper=if($setupT3){'t3-setup.ps1'}elseif($orcaWizard){'orca-window.ps1'}else{'draft-window.ps1'}
