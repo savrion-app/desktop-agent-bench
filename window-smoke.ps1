@@ -54,7 +54,9 @@ try {
     $scale=1000.0/[Diagnostics.Stopwatch]::Frequency
     $earliest=$elapsed+([BitConverter]::ToInt64($ticks,0)-$after)*$scale
     $latest=$elapsed+([BitConverter]::ToInt64($ticks,8)-$before)*$scale
-    if ($report.Outcome -ne 'observed' -or $report.Cutoff -or $report.FirstObservedMs -lt $earliest -or
+    if ($null -eq $report.Milestones.OffscreenMs -or $report.Milestones.OffscreenMs -ge $earliest -or
+        $report.Milestones.OnscreenMs -ne $report.FirstObservedMs -or
+        $report.Outcome -ne 'observed' -or $report.Cutoff -or $report.FirstObservedMs -lt $earliest -or
         $report.FirstObservedMs -ge $latest -or -not $report.Replaced -or $report.InitialContinuousAtFollowUp -ne $false -or
         $null -eq $report.ConfirmedMs -or $null -eq $report.FollowUpMs -or $report.ChildEligible -or
         $report.Unknown -or $report.EarlierUncertain -or $report.FirstScanPositive -or $report.MaxGapMs -gt 60 -or

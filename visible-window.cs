@@ -13,7 +13,27 @@ namespace SavrionTrial {
         }
     }
 
+    public sealed class RootMilestones {
+        public double? AnyMs, VisibleMs, NotMinimizedMs, TopLevelMs, UncloakedMs, NonemptyMs, OffscreenMs, OnscreenMs;
+        internal void Visit(WindowInfo w, double ms) {
+            AnyMs??=ms;
+            if(!w.Visible) return;
+            VisibleMs??=ms;
+            if(w.Iconic) return;
+            NotMinimizedMs??=ms;
+            if(w.Child || w.Owned || w.Tool) return;
+            TopLevelMs??=ms;
+            if(w.Cloaked) return;
+            UncloakedMs??=ms;
+            if(w.X1==w.X2 || w.Y1==w.Y2) return;
+            NonemptyMs??=ms;
+            if(w.Monitor) OnscreenMs??=ms;
+            else OffscreenMs??=ms;
+        }
+    }
+
     public sealed class WindowReport {
+        public RootMilestones Milestones=new();
         public string Schema => "root-window-v1";
         public string FirstPaint => "unmeasured";
         public string InputReadiness => "unmeasured";
@@ -62,6 +82,7 @@ namespace SavrionTrial {
             if(windows==null) R.Unknown++;
             else {
                 foreach(var w in windows) {
+                    if(w.Pid==root) R.Milestones.Visit(w,end);
                     if(!w.Eligible) continue;
                     if(w.Pid!=root) { R.ChildEligible=true; continue; }
                     count++;

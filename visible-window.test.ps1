@@ -17,6 +17,20 @@ namespace SavrionTrial {
         public static int Run() {
             passed=0;
             var yes=Good();
+            var phases=new WindowTrace(1);
+            phases.Sample(0,1,Set(Good(2,2)));
+            Assert(phases.R.Milestones.AnyMs==null);
+            var phase=yes; phase.Visible=false;
+            phases.Sample(20,21,Set(phase));
+            Assert(phases.R.Milestones.AnyMs==21 && phases.R.Milestones.VisibleMs==null);
+            phase=yes; phase.Iconic=true;
+            phases.Sample(40,41,Set(phase));
+            Assert(phases.R.Milestones.VisibleMs==41 && phases.R.Milestones.NotMinimizedMs==null);
+            phase=yes; phase.Monitor=false;
+            phases.Sample(60,61,Set(phase));
+            Assert(phases.R.Milestones.OffscreenMs==61 && phases.R.Milestones.OnscreenMs==null);
+            phases.Sample(80,81,Set(yes));
+            Assert(phases.R.Milestones.OnscreenMs==81 && phases.R.Milestones.AnyMs==21);
             Assert(yes.Eligible);
             var no=yes; no.Child=true; Assert(!no.Eligible);
             no=yes; no.Tool=true; Assert(!no.Eligible);
