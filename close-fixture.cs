@@ -15,7 +15,7 @@ class CloseFixture {
             return 0;
         }
         var form=new Form { Width=480, Height=320, StartPosition=FormStartPosition.CenterScreen };
-        var timeout=new Timer { Interval=25000 };
+        var timeout=new Timer { Interval=65000 };
         timeout.Tick+=delegate { Environment.Exit(7); };
         timeout.Start();
         form.FormClosing+=delegate(object src,FormClosingEventArgs ev) {

@@ -2,6 +2,8 @@
 namespace SavrionTrial {
     public sealed class CloseReport {
         public WindowReport Trial { get; internal set; }
+        public WindowReport Recheck { get; internal set; }
+        public double? RecheckStartMs { get; internal set; }
         public string Outcome { get; internal set; }
         public bool Drained => Outcome=="drained";
     }
@@ -83,7 +85,12 @@ namespace SavrionTrial {
             }
         }
 
-        public static CloseReport ObserveThenClose(Launch app) {
+        internal static bool Matches(WindowReport first,long original,WindowReport later,long current) =>
+            first.Outcome=="observed" && !first.Cutoff && first.ConfirmedMs!=null &&
+            !first.Replaced && first.Ambiguous==0 && !first.ChildEligible &&
+            original>65535 && original==current && later.FirstScanPositive && !later.EarlierUncertain;
+
+        public static CloseReport ObserveThenClose(Launch app,bool settled=false) {
             RequireHosted();
             if(Environment.GetEnvironmentVariable("WINDOW_RELAUNCH_DISPOSABLE")!="1" ||
                 app==null || !app.Clock.IsRunning) throw new InvalidOperationException();
@@ -94,7 +101,20 @@ namespace SavrionTrial {
                 var handle=app.Root.SafeHandle;
                 app.Source.VerifyWindowRoot(handle);
                 result.Trial=ObserveCore(app,out long key);
-                result.Outcome=CloseOnce(result.Trial,key,()=>RequestClose(app,handle,key),
+                if(settled) {
+                    while(app.Clock.ElapsedMilliseconds<30000) {
+                        if(app.Root.HasExited) return result;
+                        Thread.Sleep(50);
+                    }
+                    app.Source.VerifyWindowRoot(handle);
+                    result.RecheckStartMs=app.Clock.Elapsed.TotalMilliseconds;
+                    result.Recheck=ObserveCore(app,out long current,true);
+                    if(!Matches(result.Trial,key,result.Recheck,current)) {
+                        result.Outcome="ineligible";
+                        return result;
+                    }
+                }
+                result.Outcome=CloseOnce(result.Recheck??result.Trial,key,()=>RequestClose(app,handle,key),
                     ()=>app.Root.HasExited ? app.Root.ExitCode : (int?)null,
                     app.Source.Members,()=>app.Clock.ElapsedMilliseconds,()=>Thread.Sleep(50));
             } catch(Exception) {

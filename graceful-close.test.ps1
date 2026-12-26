@@ -29,6 +29,18 @@ namespace SavrionTrial {
             Assert(Sole(Win(),hidden));
             var ok=Success(out long real);
             Assert(real==key && ok.ConfirmedMs==501 && ok.FollowUpMs==2001);
+            var stable=Success(out long same);
+            Assert(WindowObserver.Matches(ok,real,stable,same));
+            Assert(!WindowObserver.Matches(ok,real,stable,same+1));
+            stable.FirstScanPositive=false;
+            Assert(!WindowObserver.Matches(ok,real,stable,same));
+            stable.FirstScanPositive=true;
+            stable.EarlierUncertain=true;
+            Assert(!WindowObserver.Matches(ok,real,stable,same));
+            stable.EarlierUncertain=false;
+            var replaced=Success(out _);
+            replaced.Replaced=true;
+            Assert(!WindowObserver.Matches(replaced,real,stable,same));
             var t=new WindowTrace(77);
             var tool=Win(key+1); tool.Tool=true;
             t.Sample(0,1,new List<WindowInfo>{hidden,tool});

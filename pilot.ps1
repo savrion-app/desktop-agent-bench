@@ -114,9 +114,9 @@ try {
     $app=[SavrionTrial.Launch]::new($exe,($Discovery -and $Product -eq 'savrion'),($Discovery -and $Product -ne 'savrion'))
     if($repeat){
         $state='close eligibility'
-        $gate=[SavrionTrial.WindowObserver]::ObserveThenClose($app)
-        $data=[ordered]@{schema='close-v1';product=$Product;version=$row.tag;os=[Environment]::OSVersion.Version.ToString()
-            comparable=$false;first=$gate.Trial;close=$gate.Outcome;second=$null}
+        $gate=[SavrionTrial.WindowObserver]::ObserveThenClose($app,$true)
+        $data=[ordered]@{schema='close-v2';product=$Product;version=$row.tag;os=[Environment]::OSVersion.Version.ToString()
+            comparable=$false;first=$gate.Trial;recheckStartMs=$gate.RecheckStartMs;recheck=$gate.Recheck;close=$gate.Outcome;second=$null}
         if($gate.Drained){
             $app.Dispose()
             $app=$null

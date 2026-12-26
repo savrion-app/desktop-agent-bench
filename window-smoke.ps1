@@ -46,7 +46,7 @@ try {
             $stage=$mode
             [IO.File]::WriteAllText((Join-Path $dir 'scenario'),$mode)
             $run=[SavrionTrial.Launch]::new($exe)
-            $gate=[SavrionTrial.WindowObserver]::ObserveThenClose($run)
+            $gate=[SavrionTrial.WindowObserver]::ObserveThenClose($run,($mode -eq 'exit'))
             $gate | ConvertTo-Json -Compress -Depth 4
             $expected=if($mode -eq 'exit'){'drained'}else{'incomplete'}
             if($gate.Outcome -cne $expected -or
