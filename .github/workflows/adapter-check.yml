@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       registry_only:
-        description: Check only the portable registry on Linux
+        description: Check only the portable registry and adapter interface on Linux
         type: boolean
         default: false
 permissions: {}
@@ -59,6 +59,15 @@ jobs:
           run_bun test ./test/adapters.test.ts -t '^registry ' 2>&1 | tee "$d/registry"
           grep -Eq '^[[:space:]]*4 pass$' "$d/registry"
           run_bun -e 'import {getAdapter} from "./adapters/registry.ts"; if (getAdapter("savrion").id !== "savrion") process.exit(1)'
+          run_bun -e '
+            import {getAdapter} from "./adapters/registry.ts";
+            import {checkAdapter} from "./adapters/check.ts";
+            const result = await checkAdapter("savrion", getAdapter("savrion"));
+            if (!result.ok || result.id !== "savrion" || result.install?.installed !== false)
+              throw Error("Unexpected adapter or host state");
+            console.log("Adapter interface passed without installation. Missing calibration fields:", result.missing);
+            for(const f of result.fields) if(!f.filled) console.log("Unfilled",f.key);
+          '
           # The CLI loads libSystem.B.dylib at import time.
           if [ "$platform" = darwin-aarch64 ]; then
             run_bun test ./test/cli.test.ts -t '^cli .*?(adapter list prints the 19 adapter IDs|order is stable for a seed)$' 2>&1 | tee "$d/cli"
